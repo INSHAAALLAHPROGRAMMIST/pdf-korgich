@@ -76,8 +76,8 @@ fun PageView(c: PdfController, index: Int, width: Dp) {
     val wPx = with(density) { width.roundToPx() }.coerceAtLeast(1)
     val hPx = (wPx / aspect).roundToInt().coerceAtLeast(1)
 
-    var bmp by remember(index, c.revision) { mutableStateOf<Bitmap?>(c.cachedBitmap(index, wPx)) }
-    LaunchedEffect(index, wPx, c.revision) {
+    var bmp by remember(index, c.revision, c.clean) { mutableStateOf<Bitmap?>(c.cachedBitmap(index, wPx)) }
+    LaunchedEffect(index, wPx, c.revision, c.clean) {
         val cached = c.cachedBitmap(index, wPx)
         if (cached != null) {
             bmp = cached

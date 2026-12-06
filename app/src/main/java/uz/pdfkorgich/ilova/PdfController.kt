@@ -26,6 +26,7 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.asCoroutineDispatcher
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import uz.pdfkorgich.ilova.engine.CleanMode
 import uz.pdfkorgich.ilova.engine.CropSel
 import uz.pdfkorgich.ilova.engine.HandlePos
 import uz.pdfkorgich.ilova.engine.Highlight
@@ -35,6 +36,7 @@ import uz.pdfkorgich.ilova.engine.LinkHit
 import uz.pdfkorgich.ilova.engine.OcrEngine
 import uz.pdfkorgich.ilova.engine.OcrLayer
 import uz.pdfkorgich.ilova.engine.OcrWord
+import uz.pdfkorgich.ilova.engine.PageClean
 import uz.pdfkorgich.ilova.engine.PdfImages
 import uz.pdfkorgich.ilova.engine.NRect
 import uz.pdfkorgich.ilova.engine.PageSize
@@ -91,6 +93,19 @@ class PdfController(app: Application) : AndroidViewModel(app) {
     var zoom by mutableFloatStateOf(1f)
         private set
     var invert by mutableStateOf(false)
+
+    /** Toza körinişi (faqat körsatişda, fayl özgarmaydi): soyani tekislab, kulrang yoki qora-oq qiladi. */
+    var clean by mutableStateOf(CleanMode.Off)
+        private set
+
+    fun cycleClean() {
+        clean = when (clean) {
+            CleanMode.Off -> CleanMode.Gray
+            CleanMode.Gray -> CleanMode.Bw
+            CleanMode.Bw -> CleanMode.Off
+        }
+    }
+
     var jumpTo by mutableStateOf<Int?>(null)
 
     // ---- vositalar va tahrir
@@ -315,10 +330,11 @@ class PdfController(app: Application) : AndroidViewModel(app) {
 
     // ================================================================ renderlaş
 
-    fun cachedBitmap(page: Int, w: Int): Bitmap? = bitmaps.get("$revision:$page:$w")
+    fun cachedBitmap(page: Int, w: Int): Bitmap? = bitmaps.get("$revision:${clean.ordinal}:$page:$w")
 
     suspend fun renderPage(page: Int, w: Int, h: Int): Bitmap? {
-        val key = "$revision:$page:$w"
+        val mode = clean
+        val key = "$revision:${mode.ordinal}:$page:$w"
         bitmaps.get(key)?.let { return it }
         // juda katta bitmap xotirani to'ldirmasin: ~12 mln piksel
         var rw = w
@@ -329,12 +345,20 @@ class PdfController(app: Application) : AndroidViewModel(app) {
             rw = max(1, (rw * k).roundToInt())
             rh = max(1, (rh * k).roundToInt())
         }
-        val bmp = try {
+        val raw = try {
             withContext(ed) { engine.render(page, rw, rh) }
         } catch (e: CancellationException) {
             throw e
         } catch (e: Throwable) {
             return null
+        }
+        val bmp = if (mode == CleanMode.Off) {
+            raw
+        } else {
+            // Leptonica ishi PDF dvigateli oqimini band qilmasin
+            val cleaned = withContext(Dispatchers.Default) { PageClean.process(raw, mode) }
+            if (cleaned !== raw) raw.recycle()
+            cleaned
         }
         bitmaps.put(key, bmp)
         return bmp
@@ -817,7 +841,8 @@ class PdfController(app: Application) : AndroidViewModel(app) {
                             "Pdfium: $n belgi, bosiş=$hit"
                         }.getOrElse { "Pdfium xatosi: ${it.message ?: it.javaClass.simpleName}" }
                     }
-                    message = "$wordCount ta so'z tanildi" + (if (dropped > 0) " ($dropped tasi ishonçsiz: tashlandi)" else "") + ". $probe" + if (stopped) " (to'xtatildi)" else ""
+                    message = "$wordCount ta so'z tanildi" + (if (dropped > 0) " ($dropped tasi ishonçsiz: tashlandi)" else "") + ". $probe" +
+                        " [${langs.joinToString("+")}${if (strong) ", kuçli soya" else ""}]" + if (stopped) " (to'xtatildi)" else ""
                 }
             } catch (e: CancellationException) {
                 throw e
@@ -841,6 +866,71 @@ class PdfController(app: Application) : AndroidViewModel(app) {
         var k = 300f / 72f
         val longSide = max(s.w, s.h) * k
         if (longSide > 4200f) k *= 4200f / longSide
+        val w = (s.w * k).roundToInt().coerceAtLeast(1)
+        val h = (s.h * k).roundToInt().coerceAtLeast(1)
+        return engine.render(p, w, h)
+    }
+
+    // ================================================================ toza nusxa
+
+    /** (tayyor, jami) — «Toza nusxa» ketayotganda; aks holda null. */
+    var cleanProgress by mutableStateOf<Pair<Int, Int>?>(null)
+        private set
+
+    /**
+     * Matnsiz (skan, surat) sahifalarni tozalab, faylga yozadi: soya tekislanadi, kulrang yoki qora-oq qilinadi.
+     * Matni bor sahifalar tegilmaydi (ular rasmga aylanib sifatini yöqotmasin). [allPages] bölmasa, faqat [page].
+     */
+    fun startClean(allPages: Boolean, page: Int, mode: CleanMode) {
+        if (!isOpen || busy || mode == CleanMode.Off) return
+        viewModelScope.launch {
+            busy = true
+            val dir = File(ctx.cacheDir, "clean").apply { mkdirs() }
+            try {
+                commitEdits()
+                val targets = if (allPages) (0 until pageCount).toList() else listOf(page)
+                val todo = withContext(ed) { targets.filter { engine.pageText(it).trim().length < 20 } }
+                if (todo.isEmpty()) {
+                    message = "Matnsiz (skan yoki surat) sahifa yöq: matnli sahifalar tegilmaydi"
+                    return@launch
+                }
+                val files = LinkedHashMap<Int, File>()
+                cleanProgress = 0 to todo.size
+                withContext(Dispatchers.Default) {
+                    for ((n, p) in todo.withIndex()) {
+                        val raw = withContext(ed) { renderForClean(p) }
+                        val out = PageClean.process(raw, mode) // xato bölsa raw özi qaytadi
+                        val f = File(dir, "p$p.png")
+                        f.outputStream().use { out.compress(Bitmap.CompressFormat.PNG, 100, it) }
+                        files[p] = f
+                        if (out !== raw) out.recycle()
+                        raw.recycle()
+                        cleanProgress = (n + 1) to todo.size
+                    }
+                }
+                cleanProgress = null
+                transformWork { PageClean.replacePages(work, tmp, password, files, mode) }
+                dirty = true
+                message = "${files.size} sahifa tozalandi. Endi OCR qilsangiz, matn tozalangan rasmdan taniladi"
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Throwable) {
+                message = "Tozalab bölmadi: ${e.message ?: ""}".trim()
+                runCatching { if (!engine.isOpen) reload() }
+            } finally {
+                cleanProgress = null
+                dir.listFiles()?.forEach { it.delete() }
+                busy = false
+            }
+        }
+    }
+
+    /** ~200 dpi (uzun tomoni 3600 px dan oşmaydi): tozalangan sahifa faylga şu o'lçamda yoziladi. */
+    private fun renderForClean(p: Int): Bitmap {
+        val s = engine.sizes[p]
+        var k = 200f / 72f
+        val longSide = max(s.w, s.h) * k
+        if (longSide > 3600f) k *= 3600f / longSide
         val w = (s.w * k).roundToInt().coerceAtLeast(1)
         val h = (s.h * k).roundToInt().coerceAtLeast(1)
         return engine.render(p, w, h)

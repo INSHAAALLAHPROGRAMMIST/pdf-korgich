@@ -113,6 +113,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import uz.pdfkorgich.ilova.PdfController
 import uz.pdfkorgich.ilova.Recent
+import uz.pdfkorgich.ilova.engine.CleanMode
 import uz.pdfkorgich.ilova.engine.HandlePos
 import uz.pdfkorgich.ilova.engine.Tool
 import kotlin.math.roundToInt
@@ -130,6 +131,7 @@ fun PdfApp(c: PdfController, onOpen: () -> Unit, onSaveAs: (String) -> Unit) {
     var showExit by remember { mutableStateOf(false) }
     var showDelete by remember { mutableStateOf(false) }
     var showOcr by remember { mutableStateOf(false) }
+    var showClean by remember { mutableStateOf(false) }
 
     LaunchedEffect(c.message) {
         c.message?.let {
@@ -160,6 +162,7 @@ fun PdfApp(c: PdfController, onOpen: () -> Unit, onSaveAs: (String) -> Unit) {
                 onGoto = { showGoto = true },
                 onDelete = { showDelete = true },
                 onOcr = { showOcr = true },
+                onClean = { showClean = true },
             )
         },
         bottomBar = { if (c.isOpen) ToolBar(c) { onSaveAs(c.suggestedSaveName()) } },
@@ -190,6 +193,7 @@ fun PdfApp(c: PdfController, onOpen: () -> Unit, onSaveAs: (String) -> Unit) {
     }
 
     if (showOcr) OcrDialog(c, listState.firstVisibleItemIndex) { showOcr = false }
+    if (showClean) CleanDialog(c, listState.firstVisibleItemIndex) { showClean = false }
 
     if (c.presenting) PresentScreen(c)
 
@@ -247,6 +251,7 @@ private fun MainBar(
     onGoto: () -> Unit,
     onDelete: () -> Unit,
     onOcr: () -> Unit,
+    onClean: () -> Unit,
 ) {
     var menu by remember { mutableStateOf(false) }
     TopAppBar(
@@ -273,6 +278,15 @@ private fun MainBar(
                     DropdownMenuItem(
                         text = { Text(if (c.invert) "Qaranğı rejimni öçir" else "Qaranğı rejimni yoq") },
                         onClick = { menu = false; c.invert = !c.invert },
+                    )
+                    DropdownMenuItem(
+                        text = { Text("Toza körinişi: ${c.clean.label}") },
+                        onClick = { menu = false; c.cycleClean() },
+                    )
+                    DropdownMenuItem(
+                        text = { Text("Toza nusxa (faylga yoz)") },
+                        enabled = !c.busy,
+                        onClick = { menu = false; onClean() },
                     )
                     DropdownMenuItem(
                         text = { Text("Masştab 100%") },
@@ -727,7 +741,9 @@ private fun BoxScope.FloatingActions(c: PdfController) {
 /** OCR ketayotganda: nechinçi sahifa va to'xtatiş tugmasi. */
 @Composable
 private fun BoxScope.OcrStatus(c: PdfController) {
-    val p = c.ocrProgress ?: return
+    val p = c.ocrProgress
+    val q = c.cleanProgress
+    if (p == null && q == null) return
     Surface(
         shape = RoundedCornerShape(16.dp),
         tonalElevation = 6.dp,
@@ -738,13 +754,50 @@ private fun BoxScope.OcrStatus(c: PdfController) {
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text(
-                "OCR: ${p.first} / ${p.second}",
+                if (p != null) "OCR: ${p.first} / ${p.second}" else "Tozalaş: ${q?.first} / ${q?.second}",
                 style = MaterialTheme.typography.labelLarge,
-                modifier = Modifier.padding(start = 12.dp),
+                modifier = if (p != null) Modifier.padding(start = 12.dp) else Modifier.padding(12.dp),
             )
-            TextButton(onClick = { c.stopOcr() }) { Text("To'xtat") }
+            if (p != null) TextButton(onClick = { c.stopOcr() }) { Text("To'xtat") }
         }
     }
+}
+
+@Composable
+private fun CleanDialog(c: PdfController, page: Int, onDismiss: () -> Unit) {
+    var mode by remember { mutableStateOf(CleanMode.Gray) }
+    var all by remember { mutableStateOf(false) }
+    @Composable
+    fun option(selected: Boolean, label: String, onClick: () -> Unit) {
+        Row(Modifier.fillMaxWidth().clickable { onClick() }, verticalAlignment = Alignment.CenterVertically) {
+            RadioButton(selected = selected, onClick = null, modifier = Modifier.padding(8.dp))
+            Text(label)
+        }
+    }
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text("Toza nusxa") },
+        text = {
+            Column {
+                Text("Soya va notekis yoritilişni tekislaydi. Natija faylga yoziladi (saqlaşda nusxa bölib çiqadi).", style = MaterialTheme.typography.bodyMedium)
+                HorizontalDivider(Modifier.padding(vertical = 8.dp))
+                option(mode == CleanMode.Gray, "Kulrang (suratlar uçun, tavsiya)") { mode = CleanMode.Gray }
+                option(mode == CleanMode.Bw, "Qora-oq (matnli varaqlar uçun)") { mode = CleanMode.Bw }
+                HorizontalDivider(Modifier.padding(vertical = 8.dp))
+                option(!all, "Joriy sahifa (${page + 1})") { all = false }
+                option(all, "Hamma matnsiz sahifa") { all = true }
+                Text(
+                    "Faqat matnsiz (skan, surat) sahifalar o'zgaradi. Sahifadagi havola va çizmalar yöqoladi. Avval «Toza körinişi» bilan natijani körib qö'ying; keyin OCR qilsangiz, matn tozalangan rasmdan taniladi. Asl fayl özgarmaydi: «Saqlaş» yangi nusxa yozadi. Bu amalni qaytarib bölmaydi (fayl yopilib qayta oçilsa, o'zgarişlar yö'qoladi).",
+                    style = MaterialTheme.typography.bodySmall,
+                    modifier = Modifier.padding(top = 8.dp),
+                )
+            }
+        },
+        confirmButton = {
+            TextButton(onClick = { c.startClean(all, page, mode); onDismiss() }) { Text("Boşla") }
+        },
+        dismissButton = { TextButton(onClick = onDismiss) { Text("Bekor") } },
+    )
 }
 
 @Composable

@@ -136,8 +136,10 @@ class OcrEngine(private val context: Context) {
                     )
                     // faqat belgilardan iborat «so'z» (-, =, |) odatda shovqin: tashlanadi, lekin hisobga olinmaydi
                     val noise = text.none { it.isLetterOrDigit() }
-                    if (!noise && conf < MIN_CONFIDENCE) dropped++
-                    if (text.isNotEmpty() && !noise && conf >= MIN_CONFIDENCE && r != null && r.width() > 0 && r.height() > 0) {
+                    // 1–2 belgili so'zlar (M, WB, ры) soya va çegaralardagi shovqin bölishi ko'p: ularga yuqoriroq ishonç kerak
+                    val minConf = if (text.count { it.isLetterOrDigit() } <= 2) MIN_CONFIDENCE_SHORT else MIN_CONFIDENCE
+                    if (!noise && conf < minConf) dropped++
+                    if (text.isNotEmpty() && !noise && conf >= minConf && r != null && r.width() > 0 && r.height() > 0) {
                         val rect = NRect(
                             (r.left / bw).coerceIn(0f, 1f),
                             (r.top / bh).coerceIn(0f, 1f),
@@ -163,5 +165,6 @@ class OcrEngine(private val context: Context) {
 
     companion object {
         private const val MIN_CONFIDENCE = 20f
+        private const val MIN_CONFIDENCE_SHORT = 50f
     }
 }

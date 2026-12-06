@@ -35,9 +35,9 @@ object OcrLayer {
         doc.use { d ->
             val f = font().use { PDType0Font.load(d, it, true) }
             val cache = HashMap<Int, String>()
-            for ((idx, words) in pages) {
-                if (idx !in 0 until d.numberOfPages || words.isEmpty()) continue
-                writePage(d, d.getPage(idx), f, words, cache)
+            for ((idx, raw) in pages) {
+                if (idx !in 0 until d.numberOfPages || raw.isEmpty()) continue
+                writePage(d, d.getPage(idx), f, tidyWords(raw), cache)
             }
             d.save(dst)
         }

@@ -120,8 +120,8 @@ private fun SlidePage(c: PdfController, index: Int) {
         val k = minOf(availW / s.w, availH / s.h)
         val wPx = (s.w * k).roundToInt().coerceAtLeast(1)
         val hPx = (s.h * k).roundToInt().coerceAtLeast(1)
-        var bmp by remember(index, c.revision) { mutableStateOf<Bitmap?>(c.cachedBitmap(index, wPx)) }
-        LaunchedEffect(index, wPx, c.revision) {
+        var bmp by remember(index, c.revision, c.clean) { mutableStateOf<Bitmap?>(c.cachedBitmap(index, wPx)) }
+        LaunchedEffect(index, wPx, c.revision, c.clean) {
             val cached = c.cachedBitmap(index, wPx)
             if (cached != null) bmp = cached else c.renderPage(index, wPx, hPx)?.let { bmp = it }
         }
