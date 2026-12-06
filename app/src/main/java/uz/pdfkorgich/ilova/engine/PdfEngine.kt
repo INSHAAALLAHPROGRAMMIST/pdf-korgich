@@ -137,8 +137,9 @@ class PdfEngine(context: Context) {
         val bigW = 10000
         val bigH = (bigW * s.h / s.w).roundToInt().coerceAtLeast(1)
         val pt = p.mapDeviceCoordsToPage(0, 0, bigW, bigH, 0, (u * bigW).toInt(), (v * bigH).toInt())
-        // bardoş 12 pt: barmoq aniq harfga tegmasa ham eng yaqin so'zni olaman
-        tp.textPageGetCharIndexAtPos(pt.x.toDouble(), pt.y.toDouble(), 12.0, 12.0)
+        // bardoş: barmoq aniq harfga tegmasa ham eng yaqin so'zni olaman (katta sahifada — kattaroq, ~2% en)
+        val tol = max(12.0, s.w * 0.02)
+        tp.textPageGetCharIndexAtPos(pt.x.toDouble(), pt.y.toDouble(), tol, tol)
     }
 
     private fun isWordChar(c: Char): Boolean =

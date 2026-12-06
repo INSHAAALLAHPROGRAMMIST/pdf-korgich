@@ -3,6 +3,7 @@ package uz.pdfkorgich.ilova
 import android.content.Intent
 import android.os.Build
 import android.os.Bundle
+import android.view.KeyEvent
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
@@ -42,6 +43,25 @@ class MainActivity : ComponentActivity() {
                 )
             }
         }
+    }
+
+    /** Taqdimot paytida hajm tugmalari, PageUp/PageDown va strelkalar (klikker) sahifani almaştiradi. */
+    override fun onKeyDown(keyCode: Int, event: KeyEvent?): Boolean {
+        if (vm.presenting) {
+            when (keyCode) {
+                KeyEvent.KEYCODE_VOLUME_DOWN, KeyEvent.KEYCODE_PAGE_DOWN, KeyEvent.KEYCODE_DPAD_RIGHT,
+                KeyEvent.KEYCODE_DPAD_DOWN, KeyEvent.KEYCODE_SPACE, KeyEvent.KEYCODE_ENTER -> {
+                    vm.presentStep(1)
+                    return true
+                }
+                KeyEvent.KEYCODE_VOLUME_UP, KeyEvent.KEYCODE_PAGE_UP, KeyEvent.KEYCODE_DPAD_LEFT,
+                KeyEvent.KEYCODE_DPAD_UP -> {
+                    vm.presentStep(-1)
+                    return true
+                }
+            }
+        }
+        return super.onKeyDown(keyCode, event)
     }
 
     override fun onNewIntent(intent: Intent) {

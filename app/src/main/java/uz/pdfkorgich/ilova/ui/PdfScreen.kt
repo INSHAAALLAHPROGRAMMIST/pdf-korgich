@@ -171,6 +171,8 @@ fun PdfApp(c: PdfController, onOpen: () -> Unit, onSaveAs: (String) -> Unit) {
 
     if (showOcr) OcrDialog(c, listState.firstVisibleItemIndex) { showOcr = false }
 
+    if (c.presenting) PresentScreen(c)
+
     if (showToc) TocDialog(c, { showToc = false }) {
         c.jumpTo = it
         showToc = false
@@ -255,6 +257,10 @@ private fun MainBar(
                         text = { Text("Masştab 100%") },
                         enabled = c.zoom != 1f,
                         onClick = { menu = false; c.changeZoom(1f) },
+                    )
+                    DropdownMenuItem(
+                        text = { Text("Taqdimot (ijro etiş)") },
+                        onClick = { menu = false; c.startPresent(currentPage()) },
                     )
                     DropdownMenuItem(
                         text = { Text("Matnni tani (OCR)") },

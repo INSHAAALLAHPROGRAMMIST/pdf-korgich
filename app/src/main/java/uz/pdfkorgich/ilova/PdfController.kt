@@ -607,6 +607,28 @@ class PdfController(app: Application) : AndroidViewModel(app) {
         return "$base-tahrir.pdf"
     }
 
+    // ================================================================ taqdimot (ijro)
+
+    var presenting by mutableStateOf(false)
+        private set
+    var presentPage by mutableIntStateOf(0)
+
+    fun startPresent(page: Int) {
+        if (!isOpen) return
+        clearSelection()
+        presentPage = page.coerceIn(0, pageCount - 1)
+        presenting = true
+    }
+
+    fun stopPresent() {
+        presenting = false
+    }
+
+    /** Hajm tugmalari, klikker va boşqa tashqi qurilmalar uçun. */
+    fun presentStep(delta: Int) {
+        presentPage = (presentPage + delta).coerceIn(0, (pageCount - 1).coerceAtLeast(0))
+    }
+
     // ================================================================ OCR
 
     private val prefs = app.getSharedPreferences("korgich", Context.MODE_PRIVATE)
@@ -669,14 +691,16 @@ class PdfController(app: Application) : AndroidViewModel(app) {
                 }
                 val stopped = ocrStop
                 if (results.isEmpty()) {
-                    message = if (stopped) "To'xtatildi" else "Matn tanilmadi"
+                    message = if (stopped) "To'xtatildi" else
+                        "Matn tanilmadi. Qö'lyozma OCR bilan tanilmaydi; bosma matn bölsa, boşqa til tanlab körin"
                 } else {
                     ocrProgress = null
                     transformWork {
                         OcrLayer.apply(work, tmp, password, results) { ctx.assets.open("fonts/NotoSans-Regular.ttf") }
                     }
                     dirty = true
-                    message = "${results.size} ta sahifada matn tanildi" + if (stopped) " (to'xtatildi)" else ""
+                    val wordCount = results.values.sumOf { it.size }
+                    message = "${results.size} ta sahifada $wordCount ta so'z tanildi" + if (stopped) " (to'xtatildi)" else ""
                 }
             } catch (e: CancellationException) {
                 throw e
