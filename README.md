@@ -1,0 +1,35 @@
+# PDF Körgiç
+
+Kiçik Android ilova: PDF oçadi, matn va rasmni nusxalaydi, havolalarni oçadi, belgi va çizma qöşib saqlaydi.
+
+## Imkoniyatlar
+
+- PDF oçiş: ilova ichidan yoki boşqa ilovadan «Bu bilan oç»; parolli fayllar; vertikal aylantiriş; 2 barmoq bilan kattalaştiriş.
+- Matn: uzoq bosib so'z tanlaş, sürib kengaytiriş; Nusxa, Hammasi, Ulaş.
+- Rasm: rasm ustida uzoq bosilsa, şu rasm tanlanadi (sahifa mazmunidagi rasmlarning joyi PdfBox bilan topiladi, Sumatra'dagi «Copy Image» kabi) va asl piksel o'lçamida PNG sifatida nusxalanadi yoki ulaşiladi. Çizma va jadval uçun «Rasm» vositasida soha qö'lda tanlanadi.
+- Havolalar: sayt havolalari brauzerda oçiladi (faqat http, https, mailto, tel); hujjat ichidagi havolalar sahifaga ötadi.
+- Qidiriş, mundarija, sahifaga öt, qaranğı rejim.
+- Tahrir: matnni belgilaş (haqiqiy PDF annotatsiyasi), qalam bilan çizma, sahifani aylantiriş va öçiriş. Asl fayl özgarmaydi: «Saqlaş» yangi nusxa yozadi.
+
+## Çegaralar
+
+- Mavjud matn va rasmni PDF ichida özgartirib bölmaydi (PDF'da matn qatorlari emas, joylaştirilgan harflar bor).
+- Matn tanlaş bitta sahifa ichida.
+- Skanerlangan (rasmli) PDF'da matn bölmasa, matn tanlaş işlamaydi; rasmni uzoq bosib tanlaş yoki «Rasm» vositasi işlaydi.
+- Rasm nusxasi «sahifada körinişi» bölib çiziladi (qirqilgan rasm qirqilgan holda), asl oqim (stream) ko'çirilmaydi. Qatorli (inline) rasmlar va rasm üstidagi matn bölsa, matn ustuvor.
+- Çizmalar sahifa mazmuniga qöşiladi: saqlangandan keyin öçirib bölmaydi.
+
+## Litsenziya
+
+Bu loyiha **Hippocratic License 3.0** (Copyleft va Military Activities modullari) hamda muallifning qö'şimça şartlari ostida beriladi: [`LICENSE`](LICENSE) (huquqiy kuçi inglizça matnda), özbekça tuşuntirma: [`LICENSE-uz.md`](LICENSE-uz.md).
+
+Qisqaça: kod bepul va ochiq, lekin **qurol va mudofaa sanoatida, insonlar hayotiga xavf soluvçi tizimlarda, harom oziq-ovqat sanoatida hamda inson axloqi, ta'limi va tarbiyasiga ziyon yetkazuvçi sohalarda ishlatilmaydi.** Bu litsenziya ishlatiş sohasini çeklagani uçun «oçiq manba» (OSI) litsenziyasi emas. Ilovadan oddiy foydalanuvçi sifatida bemalol foydalanaverasiz: reklama, kuzatuv va akkaunt yöq.
+
+Üçinçi tomon kutubxonalari: [`NOTICE.md`](NOTICE.md).
+
+## Yiğiş
+
+Bu kompyuterda JDK/SDK yöq, şuning uçun yiğiş GitHub Actions'da (`.github/workflows/build.yml`):
+push'da testlar, qölda ishga tuşirilganda APK.
+
+Kutubxonalar: Pdfium (`io.legere:pdfiumandroid`), PdfBox-Android.
