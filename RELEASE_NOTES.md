@@ -22,6 +22,7 @@ Ilova versiyasi yiğiş raqami bilan belgilanadi (`0.2.<yiğiş>`). Quyidagilar 
 - OCR qatlami: so'zlar geometriya bo'yiça qatorlarga ajratiladi; qiyşiq suratda har so'z özining qatorida çiqadi.
 - OCR: OCR bö'lgan qator bö'laklari (soya çegarasida) bir qatorga qayta yig'iladi; ikki ustunli jadval ajralib qoladi. OCR qö'ygan soxta probellar (juda kiçik oraliq) olib taşlanadi; 1–2 belgili shovqin so'zlarga yuqoriroq ishonç talab qilinadi.
 - Masştablangan sahifada matn tanlaş (oldin faqat rasm tanlanardi).
+- «Orqaga» (çiqiş) tugmasi: hujjat oçiq bölsa, ilovadan çiqmaydi. Avval tanlanma/qidiriş/vosita yopiladi, keyin hujjat yopilib oçilganlar röyxatiga qaytiladi (saqlanmagan özgarişlar bölsa, «Saqlaş / Bekor / Saqlamay yop» so'raladi; OCR va tozalaş ketayotganda kutişni so'raydi). Röyxatda «orqaga» ilovadan çiqadi.
 
 ### Olib taşlandi
 

@@ -2,7 +2,6 @@
 
 package uz.pdfkorgich.ilova.ui
 
-import android.app.Activity
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
@@ -86,7 +85,6 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.onSizeChanged
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.text.input.ImeAction
@@ -124,7 +122,6 @@ private val PEN_COLORS = listOf(0xFFD32F2F.toInt(), 0xFF1976D2.toInt(), 0xFF388E
 fun PdfApp(c: PdfController, onOpen: () -> Unit, onSaveAs: (String) -> Unit) {
     val snack = remember { SnackbarHostState() }
     val listState = rememberLazyListState()
-    val activity = LocalContext.current as? Activity
 
     var showGoto by remember { mutableStateOf(false) }
     var showToc by remember { mutableStateOf(false) }
@@ -140,14 +137,17 @@ fun PdfApp(c: PdfController, onOpen: () -> Unit, onSaveAs: (String) -> Unit) {
         }
     }
 
-    BackHandler(
-        enabled = c.isOpen && (c.selection != null || c.crop != null || c.searchOpen || c.tool != Tool.Select || c.dirty),
-    ) {
+    // Hujjat oçiq bölsa, «orqaga» ilovadan çiqmaydi: avval tanlanma/qidiriş/vosita yopiladi, keyin hujjat yopilib
+    // oçilganlar röyxatiga qaytiladi (saqlanmagan özgarişlar bölsa, so'raladi). Röyxatda esa «orqaga» ilovadan çiqadi.
+    BackHandler(enabled = c.isOpen) {
         when {
             c.selection != null || c.crop != null -> c.clearSelection()
             c.searchOpen -> c.closeSearch()
             c.tool != Tool.Select -> c.tool = Tool.Select
-            else -> showExit = true
+            // OCR/tozalaş ketayotganda hujjatni yopib bölmaydi (fayl yozilayotgan bölishi mumkin)
+            c.busy -> c.message = "Amal ketyapti: tugaguncha kuting"
+            c.dirty -> showExit = true
+            else -> c.closeDocument()
         }
     }
 
@@ -222,7 +222,7 @@ fun PdfApp(c: PdfController, onOpen: () -> Unit, onSaveAs: (String) -> Unit) {
         AlertDialog(
             onDismissRequest = { showExit = false },
             title = { Text("Saqlanmagan özgarişlar bor") },
-            text = { Text("Çiqsangiz, ular yöqoladi.") },
+            text = { Text("Yopsangiz, ular yöqoladi.") },
             confirmButton = {
                 TextButton(onClick = {
                     showExit = false
@@ -232,7 +232,7 @@ fun PdfApp(c: PdfController, onOpen: () -> Unit, onSaveAs: (String) -> Unit) {
             dismissButton = {
                 Row {
                     TextButton(onClick = { showExit = false }) { Text("Bekor") }
-                    TextButton(onClick = { activity?.finish() }) { Text("Saqlamay çiq") }
+                    TextButton(onClick = { showExit = false; c.closeDocument(force = true) }) { Text("Saqlamay yop") }
                 }
             },
         )

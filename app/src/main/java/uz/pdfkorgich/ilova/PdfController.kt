@@ -190,8 +190,8 @@ class PdfController(app: Application) : AndroidViewModel(app) {
     }
 
     /** Hujjatni yopib, oçilganlar röyxatiga qaytadi. */
-    fun closeDocument() {
-        if (dirty) {
+    fun closeDocument(force: Boolean = false) {
+        if (dirty && !force) {
             message = "Saqlanmagan özgarişlar bor: avval «Saqlaş»"
             return
         }
