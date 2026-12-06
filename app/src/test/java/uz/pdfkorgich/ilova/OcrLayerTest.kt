@@ -122,6 +122,13 @@ class OcrLayerTest {
         assertTrue(text, text.contains("ab"))
     }
 
+    /** Namuna fayllar: CI ularni artefakt qilib saqlaydi (haqiqiy Pdfium bilan tekşirib körişş uçun). */
+    @Test
+    fun writeSamples() {
+        val out = File("build/ocr-samples").apply { mkdirs() }
+        layer(blank(), twoLines).copyTo(File(out, "ocr-layer-0.pdf"), overwrite = true)
+    }
+
     @Test
     fun emptyWordsLeavePageUntouched() {
         val src = blank()

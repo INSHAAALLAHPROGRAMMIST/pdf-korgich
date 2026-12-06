@@ -25,6 +25,13 @@ jobs:
       - name: Testlar
         run: gradle --no-daemon testDebugUnitTest
 
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: ocr-samples
+          path: app/build/ocr-samples
+          if-no-files-found: ignore
+
       - name: Imzo kaliti
         if: github.event_name == 'workflow_dispatch'
         env:
