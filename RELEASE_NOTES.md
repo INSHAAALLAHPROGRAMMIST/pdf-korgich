@@ -1,8 +1,8 @@
 # PDF Körgiç: versiyalar tarixi
 
-## v0.2 (main'da; hali release çiqarilmagan)
+## v0.2.37 (pre-release, 2026-12-07)
 
-Ilova versiyasi yiğiş raqami bilan belgilanadi (`0.2.<yiğiş>`). Quyidagilar v0.1.9'dan keyin qö'şilgan.
+Ilova versiyasi yiğiş raqami bilan belgilanadi (`0.2.<yiğiş>`). Quyidagilar v0.1.9'dan keyin qö'şilgan. APK: [release sahifasi](https://github.com/INSHAAALLAHPROGRAMMIST/pdf-korgich/releases/tag/v0.2.37).
 
 ### Yangi
 
