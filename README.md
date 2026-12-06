@@ -9,13 +9,15 @@ Kiçik Android ilova: PDF oçadi, matn va rasmni nusxalaydi, havolalarni oçadi,
 - Rasm: rasm ustida uzoq bosilsa, şu rasm tanlanadi (sahifa mazmunidagi rasmlarning joyi PdfBox bilan topiladi, Sumatra'dagi «Copy Image» kabi) va asl piksel o'lçamida PNG sifatida nusxalanadi yoki ulaşiladi. Çizma va jadval uçun «Rasm» vositasida soha qö'lda tanlanadi.
 - Havolalar: sayt havolalari brauzerda oçiladi (faqat http, https, mailto, tel); hujjat ichidagi havolalar sahifaga ötadi.
 - Qidiriş (o' va g' dagi apostrof turlari — ' ʻ ʼ ‘ ’ — farqlanmaydi), mundarija, sahifaga öt, qaranğı rejim.
+- OCR (offlayn, Tesseract): skanerlangan PDF yoki JPG/PNG rasm oçilib, menyudan «Matnni tani» tanlanadi (til: o'zbek lotin va kirill, rus, ingliz). Tanilgan matn PDF'ga körinmas qatlam bölib yoziladi: sahifa körinişi özgarmaydi, lekin matn tanlanadi, nusxalanadi va qidiriladi. Matni bor sahifalar o'tkazib yuboriladi.
 - Tahrir: matnni belgilaş (haqiqiy PDF annotatsiyasi), qalam bilan çizma, sahifani aylantiriş va öçiriş. Asl fayl özgarmaydi: «Saqlaş» yangi nusxa yozadi.
 
 ## Çegaralar
 
 - Mavjud matn va rasmni PDF ichida özgartirib bölmaydi (PDF'da matn qatorlari emas, joylaştirilgan harflar bor).
 - Matn tanlaş sahifalar aro davom etadi (sürişda ekran özi aylanadi). Sahifa raqami, sarlavha va boşqa yön matnlar ham nusxaga tuşadi: ular olib taşlanmaydi.
-- Skanerlangan (rasmli) PDF'da matn bölmasa, matn tanlaş işlamaydi; rasmni uzoq bosib tanlaş yoki «Rasm» vositasi işlaydi.
+- Skanerlangan (rasmli) PDF'da matn bölmasa, avval «Matnni tani» (OCR) kerak. OCR aniqligi suratning sifatiga bog'liq (xira, qiyşiq, qo'lyozma matnda yomon), o'zbek modeli esa ruscha va inglizça'dan kamroq tekşirilgan: natijani köz bilan tekşirib çiqing.
+- OCR sekin: telefonga qarab bir sahifa 5–30 soniya; jarayonda ilovani yopmang.
 - Rasm nusxasi «sahifada körinişi» bölib çiziladi (qirqilgan rasm qirqilgan holda), asl oqim (stream) ko'çirilmaydi. Qatorli (inline) rasmlar va rasm üstidagi matn bölsa, matn ustuvor.
 - Çizmalar sahifa mazmuniga qöşiladi: saqlangandan keyin öçirib bölmaydi.
 
@@ -32,4 +34,4 @@ Qisqaça: kod bepul va ochiq, lekin **qurol va mudofaa sanoatida, insonlar hayot
 Bu kompyuterda JDK/SDK yöq, şuning uçun yiğiş GitHub Actions'da (`.github/workflows/build.yml`):
 push'da testlar, qölda ishga tuşirilganda APK.
 
-Kutubxonalar: Pdfium (`io.legere:pdfiumandroid`), PdfBox-Android.
+Kutubxonalar: Pdfium (`io.legere:pdfiumandroid`), PdfBox-Android, Tesseract4Android. OCR til modellari repoda yöq: `scripts/fetch-tessdata.sh` ularni yiğişdan oldin yuklaydi (CI buni özi qiladi; qölda yiğsangiz, o'zingiz işlating).

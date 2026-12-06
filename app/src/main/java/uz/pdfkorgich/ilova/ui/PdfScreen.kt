@@ -42,6 +42,7 @@ import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
+import androidx.compose.material3.Checkbox
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -52,6 +53,7 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
@@ -107,6 +109,7 @@ fun PdfApp(c: PdfController, onOpen: () -> Unit, onSaveAs: (String) -> Unit) {
     var showToc by remember { mutableStateOf(false) }
     var showExit by remember { mutableStateOf(false) }
     var showDelete by remember { mutableStateOf(false) }
+    var showOcr by remember { mutableStateOf(false) }
 
     LaunchedEffect(c.message) {
         c.message?.let {
@@ -136,6 +139,7 @@ fun PdfApp(c: PdfController, onOpen: () -> Unit, onSaveAs: (String) -> Unit) {
                 onToc = { showToc = true },
                 onGoto = { showGoto = true },
                 onDelete = { showDelete = true },
+                onOcr = { showOcr = true },
             )
         },
         bottomBar = { if (c.isOpen) ToolBar(c) { onSaveAs(c.suggestedSaveName()) } },
@@ -152,6 +156,7 @@ fun PdfApp(c: PdfController, onOpen: () -> Unit, onSaveAs: (String) -> Unit) {
                 DocumentView(c, listState)
                 FloatingActions(c)
                 PageIndicator(c, listState) { showGoto = true }
+                OcrStatus(c)
             }
             if (c.busy) LinearProgressIndicator(Modifier.fillMaxWidth().align(Alignment.TopCenter))
         }
@@ -163,6 +168,8 @@ fun PdfApp(c: PdfController, onOpen: () -> Unit, onSaveAs: (String) -> Unit) {
         c.jumpTo = it - 1
         showGoto = false
     }
+
+    if (showOcr) OcrDialog(c, listState.firstVisibleItemIndex) { showOcr = false }
 
     if (showToc) TocDialog(c, { showToc = false }) {
         c.jumpTo = it
@@ -217,6 +224,7 @@ private fun MainBar(
     onToc: () -> Unit,
     onGoto: () -> Unit,
     onDelete: () -> Unit,
+    onOcr: () -> Unit,
 ) {
     var menu by remember { mutableStateOf(false) }
     TopAppBar(
@@ -247,6 +255,11 @@ private fun MainBar(
                         text = { Text("Masştab 100%") },
                         enabled = c.zoom != 1f,
                         onClick = { menu = false; c.changeZoom(1f) },
+                    )
+                    DropdownMenuItem(
+                        text = { Text("Matnni tani (OCR)") },
+                        enabled = c.ocrProgress == null,
+                        onClick = { menu = false; onOcr() },
                     )
                     HorizontalDivider()
                     DropdownMenuItem(
@@ -597,6 +610,94 @@ private fun BoxScope.FloatingActions(c: PdfController) {
     }
 }
 
+/** OCR ketayotganda: nechinçi sahifa va to'xtatiş tugmasi. */
+@Composable
+private fun BoxScope.OcrStatus(c: PdfController) {
+    val p = c.ocrProgress ?: return
+    Surface(
+        shape = RoundedCornerShape(16.dp),
+        tonalElevation = 6.dp,
+        shadowElevation = 6.dp,
+        modifier = Modifier
+            .align(Alignment.BottomStart)
+            .padding(12.dp),
+    ) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text(
+                "OCR: ${p.first} / ${p.second}",
+                style = MaterialTheme.typography.labelLarge,
+                modifier = Modifier.padding(start = 12.dp),
+            )
+            TextButton(onClick = { c.stopOcr() }) { Text("To'xtat") }
+        }
+    }
+}
+
+@Composable
+private fun OcrDialog(c: PdfController, page: Int, onDismiss: () -> Unit) {
+    val langs = remember { c.ocrLanguages }
+    var chosen by remember { mutableStateOf(c.savedOcrLangs()) }
+    var all by remember { mutableStateOf(false) }
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text("Matnni tani (OCR)") },
+        text = {
+            Column {
+                if (langs.isEmpty()) {
+                    Text("Bu yiğmada til modellari yöq.")
+                } else {
+                    Text("Hujjat tili (ko'p til tanlansa, sekinroq işlaydi):", style = MaterialTheme.typography.bodyMedium)
+                    for (l in langs) {
+                        Row(
+                            Modifier
+                                .fillMaxWidth()
+                                .clickable { chosen = if (l.code in chosen) chosen - l.code else chosen + l.code },
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Checkbox(checked = l.code in chosen, onCheckedChange = null, modifier = Modifier.padding(8.dp))
+                            Text(l.label)
+                        }
+                    }
+                    HorizontalDivider(Modifier.padding(vertical = 8.dp))
+                    Row(
+                        Modifier
+                            .fillMaxWidth()
+                            .clickable { all = false },
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        RadioButton(selected = !all, onClick = null, modifier = Modifier.padding(8.dp))
+                        Text("Joriy sahifa (${page + 1})")
+                    }
+                    Row(
+                        Modifier
+                            .fillMaxWidth()
+                            .clickable { all = true },
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        RadioButton(selected = all, onClick = null, modifier = Modifier.padding(8.dp))
+                        Text("Hamma sahifa (matni yöqlari)")
+                    }
+                    Text(
+                        "Tanilgan matn PDF'ga körinmas qatlam bölib yoziladi: matn tanlanadi, nusxalanadi, qidiriladi. Bir sahifa telefonda bir necha soniya oladi.",
+                        style = MaterialTheme.typography.bodySmall,
+                        modifier = Modifier.padding(top = 8.dp),
+                    )
+                }
+            }
+        },
+        confirmButton = {
+            TextButton(
+                enabled = langs.isNotEmpty() && chosen.isNotEmpty(),
+                onClick = {
+                    c.startOcr(all, page, langs.map { it.code }.filter { it in chosen })
+                    onDismiss()
+                },
+            ) { Text("Boşla") }
+        },
+        dismissButton = { TextButton(onClick = onDismiss) { Text("Bekor") } },
+    )
+}
+
 @Composable
 private fun EmptyState(onOpen: () -> Unit) {
     Column(
@@ -606,9 +707,9 @@ private fun EmptyState(onOpen: () -> Unit) {
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.Center,
     ) {
-        Text("PDF fayl oçilmagan", style = MaterialTheme.typography.titleMedium)
+        Text("Fayl oçilmagan", style = MaterialTheme.typography.titleMedium)
         Text(
-            "Matn tanlaş va nusxalaş, havolalar, qidiriş, belgi va çizma qöşiş, rasm nusxalaş.",
+            "Matn tanlaş va nusxalaş, havolalar, qidiriş, belgi va çizma qöşiş, rasm nusxalaş, skaner va rasmdan matn tanişi (OCR).",
             style = MaterialTheme.typography.bodyMedium,
             modifier = Modifier.padding(top = 8.dp, bottom = 20.dp),
         )

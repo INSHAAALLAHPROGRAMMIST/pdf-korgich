@@ -39,6 +39,10 @@ jobs:
             echo "::warning::Doimiy imzo kaliti yöq: vaqtinçalik imzo işlatildi"
           fi
 
+      - name: OCR til modellari
+        if: github.event_name == 'workflow_dispatch'
+        run: sh scripts/fetch-tessdata.sh
+
       - name: APK yiğiş
         if: github.event_name == 'workflow_dispatch'
         run: gradle --no-daemon assembleRelease

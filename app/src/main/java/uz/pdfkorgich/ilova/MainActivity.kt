@@ -37,7 +37,7 @@ class MainActivity : ComponentActivity() {
             AppTheme {
                 PdfApp(
                     c = vm,
-                    onOpen = { openLauncher.launch(arrayOf("application/pdf")) },
+                    onOpen = { openLauncher.launch(arrayOf("application/pdf", "image/jpeg", "image/png")) },
                     onSaveAs = { suggested -> saveLauncher.launch(suggested) },
                 )
             }

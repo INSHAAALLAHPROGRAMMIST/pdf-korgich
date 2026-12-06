@@ -8,3 +8,4 @@ local.properties
 *.jks
 *.keystore
 .kotlin/
+app/src/main/assets/tessdata/

@@ -29,7 +29,11 @@ import kotlinx.coroutines.withContext
 import uz.pdfkorgich.ilova.engine.CropSel
 import uz.pdfkorgich.ilova.engine.Highlight
 import uz.pdfkorgich.ilova.engine.ImageHit
+import uz.pdfkorgich.ilova.engine.ImagePdf
 import uz.pdfkorgich.ilova.engine.LinkHit
+import uz.pdfkorgich.ilova.engine.OcrEngine
+import uz.pdfkorgich.ilova.engine.OcrLayer
+import uz.pdfkorgich.ilova.engine.OcrWord
 import uz.pdfkorgich.ilova.engine.PdfImages
 import uz.pdfkorgich.ilova.engine.NRect
 import uz.pdfkorgich.ilova.engine.PageSize
@@ -156,6 +160,16 @@ class PdfController(app: Application) : AndroidViewModel(app) {
         val resolver = ctx.contentResolver
         val input = resolver.openInputStream(uri) ?: error("Fayl oçilmadi")
         input.use { src -> tmp.outputStream().use { out -> src.copyTo(out, 64 * 1024) } }
+        if (ImagePdf.isImage(tmp)) {
+            // JPG/PNG: bir sahifali PDF'ga aylantiriladi (keyin OCR qilsa bölada)
+            val conv = File(workDir, "conv.pdf")
+            ImagePdf.convert(tmp, conv)
+            tmp.delete()
+            if (!conv.renameTo(tmp)) {
+                conv.copyTo(tmp, overwrite = true)
+                conv.delete()
+            }
+        }
         runCatching { engine.close() }
         if (!tmp.renameTo(work)) {
             tmp.copyTo(work, overwrite = true)
@@ -589,8 +603,106 @@ class PdfController(app: Application) : AndroidViewModel(app) {
     }
 
     fun suggestedSaveName(): String {
-        val base = name.removeSuffix(".pdf").removeSuffix(".PDF").ifBlank { "hujjat" }
+        val base = name.substringBeforeLast('.', name).ifBlank { "hujjat" }
         return "$base-tahrir.pdf"
+    }
+
+    // ================================================================ OCR
+
+    private val prefs = app.getSharedPreferences("korgich", Context.MODE_PRIVATE)
+    private val ocr = OcrEngine(app)
+    private var ocrJob: Job? = null
+    @Volatile private var ocrStop = false
+
+    /** (tayyor, jami) — OCR ketayotganda; aks holda null. */
+    var ocrProgress by mutableStateOf<Pair<Int, Int>?>(null)
+        private set
+
+    val ocrLanguages: List<OcrEngine.Lang> get() = ocr.available()
+
+    /** Oxirgi tanlangan tillar (mavjudlari ichidan); birinçi marta: o'zbek lotin. */
+    fun savedOcrLangs(): Set<String> {
+        val have = ocrLanguages.map { it.code }.toSet()
+        val saved = prefs.getStringSet("ocr_langs", null).orEmpty().filter { it in have }.toSet()
+        return saved.ifEmpty { setOf("uzb").filter { it in have }.toSet() }
+    }
+
+    /**
+     * Sahifa(lar)ni OCR qiladi va tanilgan matnni PDF'ga körinmas qatlam qilib yozadi. Matni bor sahifalar
+     * o'tkazib yuboriladi (qayta yozilmasin). [allPages] bölmasa, faqat [page].
+     */
+    fun startOcr(allPages: Boolean, page: Int, langs: List<String>) {
+        if (!isOpen || ocrJob?.isActive == true) return
+        if (langs.isEmpty()) {
+            message = "Kamida bitta til tanlang"
+            return
+        }
+        prefs.edit().putStringSet("ocr_langs", langs.toSet()).apply()
+        ocrStop = false
+        ocrJob = viewModelScope.launch {
+            busy = true
+            try {
+                commitEdits()
+                val targets = if (allPages) (0 until pageCount).toList() else listOf(page)
+                // matni bor sahifada yöşirin qatlam ikki marta yozilmasin
+                val todo = withContext(ed) { targets.filter { engine.pageText(it).trim().length < 20 } }
+                if (todo.isEmpty()) {
+                    message = if (allPages) "Hamma sahifada matn bor" else "Bu sahifada matn allaqaçon bor"
+                    return@launch
+                }
+                val results = LinkedHashMap<Int, List<OcrWord>>()
+                ocrProgress = 0 to todo.size
+                withContext(Dispatchers.Default) {
+                    ocr.open(langs).use { session ->
+                        for ((n, p) in todo.withIndex()) {
+                            if (ocrStop) break
+                            val bmp = withContext(ed) { renderForOcr(p) }
+                            val words = try {
+                                session.recognize(bmp)
+                            } finally {
+                                bmp.recycle()
+                            }
+                            if (words.isNotEmpty()) results[p] = words
+                            ocrProgress = (n + 1) to todo.size
+                        }
+                    }
+                }
+                val stopped = ocrStop
+                if (results.isEmpty()) {
+                    message = if (stopped) "To'xtatildi" else "Matn tanilmadi"
+                } else {
+                    ocrProgress = null
+                    transformWork {
+                        OcrLayer.apply(work, tmp, password, results) { ctx.assets.open("fonts/NotoSans-Regular.ttf") }
+                    }
+                    dirty = true
+                    message = "${results.size} ta sahifada matn tanildi" + if (stopped) " (to'xtatildi)" else ""
+                }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Throwable) {
+                message = "OCR bajarilmadi: ${e.message ?: ""}".trim()
+                runCatching { if (!engine.isOpen) reload() }
+            } finally {
+                ocrProgress = null
+                busy = false
+            }
+        }
+    }
+
+    fun stopOcr() {
+        ocrStop = true
+    }
+
+    /** ~300 dpi (uzun tomoni 4200 px dan oşmaydi): Tesseract uçun yetarli, xotira uçun xavfsiz. */
+    private fun renderForOcr(p: Int): Bitmap {
+        val s = engine.sizes[p]
+        var k = 300f / 72f
+        val longSide = max(s.w, s.h) * k
+        if (longSide > 4200f) k *= 4200f / longSide
+        val w = (s.w * k).roundToInt().coerceAtLeast(1)
+        val h = (s.h * k).roundToInt().coerceAtLeast(1)
+        return engine.render(p, w, h)
     }
 
     // ================================================================ rasm nusxasi

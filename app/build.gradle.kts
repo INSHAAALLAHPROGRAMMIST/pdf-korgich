@@ -19,7 +19,7 @@ android {
         targetSdk = 35
         val run = System.getenv("GITHUB_RUN_NUMBER")?.toIntOrNull() ?: 1
         versionCode = run
-        versionName = "0.1.$run"
+        versionName = "0.2.$run"
     }
 
     signingConfigs {
@@ -94,6 +94,8 @@ dependencies {
     implementation("io.legere:pdfiumandroid:1.0.35")
     // PDF'ga yozuv (belgi, çizma) qöşiş va sahifalar bilan işlaş
     implementation("com.tom-roush:pdfbox-android:2.0.27.0")
+    // OCR (Tesseract): skanerlangan sahifa va rasmdan matn tanişi
+    implementation("cz.adaptech.tesseract4android:tesseract4android:4.9.0")
 
     testImplementation("junit:junit:4.13.2")
     testImplementation("androidx.test:core:1.6.1")
