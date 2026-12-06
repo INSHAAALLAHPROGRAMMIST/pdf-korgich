@@ -5,6 +5,7 @@ import com.tom_roush.pdfbox.android.PDFBoxResourceLoader
 import com.tom_roush.pdfbox.pdmodel.PDDocument
 import com.tom_roush.pdfbox.pdmodel.PDPage
 import com.tom_roush.pdfbox.pdmodel.common.PDRectangle
+import com.tom_roush.pdfbox.pdmodel.interactive.annotation.PDAnnotationTextMarkup
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertTrue
@@ -58,11 +59,15 @@ class PdfEditorTest {
             assertEquals(1, anns.size)
             assertEquals("Highlight", anns[0].subtype)
             // PDF koordinatasi: x 60..300, y yuqoridan 160..200 → pastdan 640..600
+            // aniq joy quadPoints'da: yuqori-çap, yuqori-o'ng, past-çap, past-o'ng
+            val q = (anns[0] as PDAnnotationTextMarkup).quadPoints
+            assertEquals(8, q.size)
+            val expected = floatArrayOf(60f, 640f, 300f, 640f, 60f, 600f, 300f, 600f)
+            for (i in expected.indices) assertEquals("quad[$i] = ${q.toList()}", expected[i], q[i], 0.5f)
+            // PdfBox körinişni tuzganda to'rtburçakni çiziq qalinligiça kengaytiradi: u belgini o'z içiga olişi kerak
             val r = anns[0].rectangle
-            assertEquals("rect=$r", 60f, r.lowerLeftX, 0.5f)
-            assertEquals("rect=$r", 300f, r.upperRightX, 0.5f)
-            assertEquals("rect=$r", 600f, r.lowerLeftY, 0.5f)
-            assertEquals("rect=$r", 640f, r.upperRightY, 0.5f)
+            assertTrue("rect=$r", r.lowerLeftX <= 60f && r.upperRightX >= 300f)
+            assertTrue("rect=$r", r.lowerLeftY <= 600f && r.upperRightY >= 640f)
             assertNotNull("körinişi (appearance) yöq", anns[0].appearance)
         }
     }
