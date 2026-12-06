@@ -64,6 +64,11 @@ android {
     testOptions {
         unitTests.isIncludeAndroidResources = true
         unitTests.all {
+            // CI jurnalida yiqilgan testning to'liq xabari köringan bölsin
+            it.testLogging {
+                events("failed")
+                exceptionFormat = org.gradle.api.tasks.testing.logging.TestExceptionFormat.FULL
+            }
             // Robolectric Android kutubxonasini test paytida yuklaydi; CI'dan Maven Central
             // ba'zan javob bermaydi, şuning uçun Google'dagi nusxasidan olinadi
             it.systemProperty("robolectric.dependency.repo.id", "google-maven-mirror")
