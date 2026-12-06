@@ -59,10 +59,10 @@ class PdfEditorTest {
             assertEquals("Highlight", anns[0].subtype)
             // PDF koordinatasi: x 60..300, y yuqoridan 160..200 → pastdan 640..600
             val r = anns[0].rectangle
-            assertEquals(60f, r.lowerLeftX, 0.5f)
-            assertEquals(300f, r.upperRightX, 0.5f)
-            assertEquals(600f, r.lowerLeftY, 0.5f)
-            assertEquals(640f, r.upperRightY, 0.5f)
+            assertEquals("rect=$r", 60f, r.lowerLeftX, 0.5f)
+            assertEquals("rect=$r", 300f, r.upperRightX, 0.5f)
+            assertEquals("rect=$r", 600f, r.lowerLeftY, 0.5f)
+            assertEquals("rect=$r", 640f, r.upperRightY, 0.5f)
             assertNotNull("körinişi (appearance) yöq", anns[0].appearance)
         }
     }
