@@ -129,6 +129,40 @@ class OcrLayerTest {
         layer(blank(), twoLines).copyTo(File(out, "ocr-layer-0.pdf"), overwrite = true)
     }
 
+    /** Haqiqiyga yaqin namuna: surat sahifasi (1920 x 1440 pt), 12 satr, ko'p so'z. */
+    @Test
+    fun writeRealisticSample() {
+        val out = File("build/ocr-samples").apply { mkdirs() }
+        val src = tmp.newFile("photo.pdf")
+        PDDocument().use { d ->
+            val p = PDPage(PDRectangle(1920f, 1440f))
+            d.addPage(p)
+            val bytes = java.util.Base64.getDecoder().decode("C:/Program Files/Git/9j/4AAQSkZJRgABAQAAAQABAAD/2wBDAAYEBQYFBAYGBQYHBwYIChAKCgkJChQODwwQFxQYGBcUFhYaHSUfGhsjHBYWICwgIyYnKSopGR8tMC0oMCUoKSj/2wBDAQcHBwoIChMKChMoGhYaKCgoKCgoKCgoKCgoKCgoKCgoKCgoKCgoKCgoKCgoKCgoKCgoKCgoKCgoKCgoKCgoKCj/wAARCAAwAEADASIAAhEBAxEB/8QAHwAAAQUBAQEBAQEAAAAAAAAAAAECAwQFBgcICQoL/8QAtRAAAgEDAwIEAwUFBAQAAAF9AQIDAAQRBRIhMUEGE1FhByJxFDKBkaEII0KxwRVS0fAkM2JyggkKFhcYGRolJicoKSo0NTY3ODk6Q0RFRkdISUpTVFVWV1hZWmNkZWZnaGlqc3R1dnd4eXqDhIWGh4iJipKTlJWWl5iZmqKjpKWmp6ipqrKztLW2t7i5usLDxMXGx8jJytLT1NXW19jZ2uHi4+Tl5ufo6erx8vP09fb3+Pn6/8QAHwEAAwEBAQEBAQEBAQAAAAAAAAECAwQFBgcICQoL/8QAtREAAgECBAQDBAcFBAQAAQJ3AAECAxEEBSExBhJBUQdhcRMiMoEIFEKRobHBCSMzUvAVYnLRChYkNOEl8RcYGRomJygpKjU2Nzg5OkNERUZHSElKU1RVVldYWVpjZGVmZ2hpanN0dXZ3eHl6goOEhYaHiImKkpOUlZaXmJmaoqOkpaanqKmqsrO0tba3uLm6wsPExcbHyMnK0tPU1dbX2Nna4uPk5ebn6Onq8vP09fb3+Pn6/9oADAMBAAIRAxEAPwD6jooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigD/Z")
+            val img = com.tom_roush.pdfbox.pdmodel.graphics.image.JPEGFactory.createFromByteArray(d, bytes)
+            com.tom_roush.pdfbox.pdmodel.PDPageContentStream(d, p).use { it.drawImage(img, 0f, 0f, 1920f, 1440f) }
+            d.save(src)
+        }
+        val words = ArrayList<OcrWord>()
+        val rnd = java.util.Random(7)
+        for (line in 0 until 12) {
+            var x = 0.08f
+            val top = 0.08f + line * 0.07f
+            var k = 0
+            while (x < 0.85f) {
+                val len = 3 + rnd.nextInt(8)
+                val w = len * 0.011f
+                val text = (0 until len).map { "abcdefgxyzoʻ".random(kotlin.random.Random(rnd.nextInt())) }.joinToString("")
+                words += OcrWord(text, NRect(x, top, x + w, top + 0.035f), false)
+                x += w + 0.012f
+                k++
+            }
+            words[words.lastIndex] = words.last().copy(endOfLine = true)
+        }
+        val dst = tmp.newFile("photo-ocr.pdf")
+        OcrLayer.apply(src, dst, null, mapOf(0 to words)) { fontFile.inputStream() }
+        dst.copyTo(File(out, "ocr-photo-0.pdf"), overwrite = true)
+    }
+
     @Test
     fun emptyWordsLeavePageUntouched() {
         val src = blank()
