@@ -17,6 +17,8 @@ import com.tom_roush.pdfbox.pdmodel.common.PDRectangle
 import com.tom_roush.pdfbox.pdmodel.graphics.image.JPEGFactory
 import com.tom_roush.pdfbox.pdmodel.graphics.image.LosslessFactory
 import java.io.File
+import kotlin.math.max
+import kotlin.math.roundToInt
 
 /** Sahifa tasvirini tozalaş usuli. */
 enum class CleanMode(val label: String) {
@@ -45,9 +47,11 @@ object PageClean {
         val src = ReadFile.readBitmap(bmp) ?: return bmp
         val gray = Convert.convertTo8(src)
         if (gray !== src) src.recycle()
-        // fon ~200 ga tekislanadi (soya yö'qoladi): qora-oq uçun asos
+        // fon ~200 ga tekislanadi (soya yö'qoladi): qora-oq uçun asos. Tekislaş oynasi suratning o'lçamiga mos:
+        // katta oyna (standart 16) soya çegarasida qora band va qalin harflar qoldiradi. ~uzun tomonning 0.9 %.
+        val reduction = (max(bmp.width, bmp.height) / 330f).roundToInt().coerceIn(3, 12)
         val flat = try {
-            val n = AdaptiveMap.backgroundNormMorph(gray)
+            val n = AdaptiveMap.backgroundNormMorph(gray, reduction, 3, 200)
             if (n !== gray) gray.recycle()
             n
         } catch (e: Throwable) {

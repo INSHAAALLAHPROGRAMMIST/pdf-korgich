@@ -3,7 +3,6 @@ package uz.pdfkorgich.ilova.engine
 import android.content.Context
 import android.graphics.Bitmap
 import com.googlecode.leptonica.android.AdaptiveMap
-import com.googlecode.leptonica.android.Binarize
 import com.googlecode.leptonica.android.Convert
 import com.googlecode.leptonica.android.Pix
 import com.googlecode.leptonica.android.ReadFile
@@ -62,14 +61,11 @@ class OcrEngine(private val context: Context) {
         var dropped = 0
             private set
 
-        /**
-         * [bmp] dagi so'zlar: quti köringan sahifaga nisbatan 0..1 da. Ishonçi past so'zlar tashlanadi.
-         * [strong] — kuçli soya rejimi: soyadan keyin mahalliy kontrast tekislanadi va moslaşuvçan qora-oq qilinadi.
-         */
-        fun recognize(bmp: Bitmap, strong: Boolean = false): List<OcrWord> {
+        /** [bmp] dagi so'zlar: quti köringan sahifaga nisbatan 0..1 da. Ishonçi past so'zlar tashlanadi. */
+        fun recognize(bmp: Bitmap): List<OcrWord> {
             // Soya va notekis yoritilişni tekislaş: Tesseract butun suratga bitta yorug'lik çegarasi qö'yadi,
             // şuning uçun soya tuşgan joydagi harflar yö'qolardi. Tekislaş bölmasa, surat özgarmay beriladi.
-            val flat = flatten(bmp, strong)
+            val flat = flatten(bmp)
             try {
                 if (flat != null) api.setImage(flat) else api.setImage(bmp)
                 return readWords(bmp)
@@ -78,7 +74,7 @@ class OcrEngine(private val context: Context) {
             }
         }
 
-        private fun flatten(bmp: Bitmap, strong: Boolean): Pix? = try {
+        private fun flatten(bmp: Bitmap): Pix? = try {
             val src = ReadFile.readBitmap(bmp)
             if (src == null) {
                 null
@@ -86,35 +82,15 @@ class OcrEngine(private val context: Context) {
                 val gray = Convert.convertTo8(src)
                 if (gray !== src) src.recycle()
                 val norm = AdaptiveMap.backgroundNormMorph(gray)
-                val flat = if (norm == null) {
+                if (norm == null) {
                     gray
                 } else {
                     if (norm !== gray) gray.recycle()
                     norm
                 }
-                if (strong) strongen(flat) else flat
             }
         } catch (e: Throwable) {
             null
-        }
-
-        /** Soya ichidagi qora matn uçun: mahalliy kontrast tekislaş, keyin moslaşuvçan qora-oq. Xato bölsa, tekislangan rasm qoladi. */
-        private fun strongen(flat: Pix): Pix = try {
-            val contrast = AdaptiveMap.pixContrastNorm(flat)
-            if (contrast == null) {
-                flat
-            } else {
-                flat.recycle()
-                val bin = Binarize.otsuAdaptiveThreshold(contrast)
-                if (bin == null) {
-                    contrast
-                } else {
-                    contrast.recycle()
-                    bin
-                }
-            }
-        } catch (e: Throwable) {
-            flat
         }
 
         private fun readWords(bmp: Bitmap): List<OcrWord> {
