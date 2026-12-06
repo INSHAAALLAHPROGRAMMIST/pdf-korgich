@@ -20,6 +20,8 @@ android {
         val run = System.getenv("GITHUB_RUN_NUMBER")?.toIntOrNull() ?: 1
         versionCode = run
         versionName = "0.2.$run"
+        // Telefonlar uçun yetarli; x86 faqat emulyator. APK ~17 MB kichrayadi
+        ndk { abiFilters += listOf("arm64-v8a", "armeabi-v7a") }
     }
 
     signingConfigs {
