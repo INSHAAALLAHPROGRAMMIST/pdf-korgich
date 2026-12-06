@@ -43,6 +43,12 @@ jobs:
         if: github.event_name == 'workflow_dispatch'
         run: gradle --no-daemon assembleRelease
 
+      - name: Imzo sertifikati
+        if: github.event_name == 'workflow_dispatch'
+        run: |
+          BT="$ANDROID_HOME/build-tools/$(ls "$ANDROID_HOME/build-tools" | sort -V | tail -1)"
+          "$BT/apksigner" verify --print-certs app/build/outputs/apk/release/*.apk | grep -E "DN|SHA-256"
+
       - uses: actions/upload-artifact@v4
         if: github.event_name == 'workflow_dispatch'
         with:
