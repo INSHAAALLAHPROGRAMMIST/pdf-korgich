@@ -93,7 +93,24 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.withTimeoutOrNull
+import android.graphics.BitmapFactory
+import android.net.Uri
+import android.text.format.DateUtils
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.lazy.grid.GridCells
+import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
+import androidx.compose.foundation.lazy.grid.items
+import androidx.compose.material3.Card
+import androidx.compose.runtime.produceState
+import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.layout.ContentScale
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import uz.pdfkorgich.ilova.PdfController
+import uz.pdfkorgich.ilova.Recent
 import uz.pdfkorgich.ilova.engine.Tool
 import kotlin.math.roundToInt
 
@@ -151,7 +168,7 @@ fun PdfApp(c: PdfController, onOpen: () -> Unit, onSaveAs: (String) -> Unit) {
                 .fillMaxSize(),
         ) {
             if (!c.isOpen) {
-                EmptyState(onOpen)
+                HomeScreen(c, onOpen)
             } else {
                 DocumentView(c, listState)
                 FloatingActions(c)
@@ -242,6 +259,7 @@ private fun MainBar(
                 DropdownMenuItem(text = { Text("PDF oç") }, onClick = { menu = false; onOpen() })
                 if (c.isOpen) {
                     DropdownMenuItem(text = { Text("Saqlaş (nusxa sifatida)") }, enabled = c.dirty, onClick = { menu = false; onSave() })
+                    DropdownMenuItem(text = { Text("Yopiş (oçilganlar röyxati)") }, onClick = { menu = false; c.closeDocument() })
                     HorizontalDivider()
                     DropdownMenuItem(text = { Text("Sahifaga öt") }, onClick = { menu = false; onGoto() })
                     DropdownMenuItem(
@@ -704,22 +722,87 @@ private fun OcrDialog(c: PdfController, page: Int, onDismiss: () -> Unit) {
     )
 }
 
+/** Boş ekran: «Fayl oç» tugmasi va oçilgan fayllar plitalari (eng so'nggisi birinçi). */
 @Composable
-private fun EmptyState(onOpen: () -> Unit) {
-    Column(
-        Modifier
-            .fillMaxSize()
-            .padding(32.dp),
-        horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.Center,
+private fun HomeScreen(c: PdfController, onOpen: () -> Unit) {
+    val recents = c.recents
+    Column(Modifier.fillMaxSize()) {
+        Row(
+            Modifier
+                .fillMaxWidth()
+                .padding(start = 16.dp, end = 16.dp, top = 12.dp, bottom = 4.dp),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Text(
+                if (recents.isEmpty()) "Fayl oçilmagan" else "Oçilganlar",
+                style = MaterialTheme.typography.titleMedium,
+            )
+            Button(onClick = onOpen) { Text("Fayl oç") }
+        }
+        if (recents.isEmpty()) {
+            Text(
+                "PDF yoki rasm (JPG, PNG) oçing. Matn tanlaş va nusxalaş, havolalar, qidiriş, belgi va çizma, rasm nusxalaş, skaner va rasmdan matn tanişi (OCR), taqdimot.",
+                style = MaterialTheme.typography.bodyMedium,
+                modifier = Modifier.padding(16.dp),
+            )
+        } else {
+            LazyVerticalGrid(
+                columns = GridCells.Adaptive(150.dp),
+                contentPadding = PaddingValues(12.dp),
+                horizontalArrangement = Arrangement.spacedBy(12.dp),
+                verticalArrangement = Arrangement.spacedBy(12.dp),
+                modifier = Modifier.fillMaxSize(),
+            ) {
+                items(recents, key = { it.id }) { r -> RecentTile(c, r) }
+            }
+        }
+    }
+}
+
+@Composable
+private fun RecentTile(c: PdfController, r: Recent) {
+    val thumb by produceState<ImageBitmap?>(null, r.id, r.time) {
+        value = withContext(Dispatchers.IO) {
+            runCatching { BitmapFactory.decodeFile(c.thumbFile(r).path)?.asImageBitmap() }.getOrNull()
+        }
+    }
+    Card(
+        onClick = { c.openUri(Uri.parse(r.uri), r.name) },
+        modifier = Modifier.fillMaxWidth(),
     ) {
-        Text("Fayl oçilmagan", style = MaterialTheme.typography.titleMedium)
-        Text(
-            "Matn tanlaş va nusxalaş, havolalar, qidiriş, belgi va çizma qöşiş, rasm nusxalaş, skaner va rasmdan matn tanişi (OCR).",
-            style = MaterialTheme.typography.bodyMedium,
-            modifier = Modifier.padding(top = 8.dp, bottom = 20.dp),
-        )
-        Button(onClick = onOpen) { Text("PDF oç") }
+        Box(
+            Modifier
+                .fillMaxWidth()
+                .height(170.dp)
+                .background(Color.White),
+            contentAlignment = Alignment.TopCenter,
+        ) {
+            thumb?.let {
+                Image(
+                    bitmap = it,
+                    contentDescription = null,
+                    modifier = Modifier.fillMaxSize(),
+                    contentScale = ContentScale.Fit,
+                )
+            }
+            IconButton(
+                onClick = { c.removeRecent(r) },
+                modifier = Modifier
+                    .align(Alignment.TopEnd)
+                    .size(36.dp),
+            ) {
+                Icon(Icons.Default.Close, contentDescription = "Röyxatdan öçir", tint = Color.Gray)
+            }
+        }
+        Column(Modifier.padding(10.dp)) {
+            Text(r.name, maxLines = 2, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.bodyMedium)
+            Text(
+                DateUtils.getRelativeTimeSpanString(r.time, System.currentTimeMillis(), DateUtils.MINUTE_IN_MILLIS).toString(),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
     }
 }
 

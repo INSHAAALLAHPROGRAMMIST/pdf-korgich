@@ -23,7 +23,11 @@ class MainActivity : ComponentActivity() {
     private val vm: PdfController by viewModels()
 
     private val openLauncher = registerForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
-        if (uri != null) vm.openUri(uri)
+        if (uri != null) {
+            // fayl keyinroq «oçilganlar»dan qayta oçilishi uçun doimiy ruxsat (bölmasa, nusxasi saqlanadi)
+            runCatching { contentResolver.takePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION) }
+            vm.openUri(uri)
+        }
     }
 
     private val saveLauncher = registerForActivityResult(ActivityResultContracts.CreateDocument("application/pdf")) { uri ->
@@ -71,7 +75,10 @@ class MainActivity : ComponentActivity() {
     }
 
     private fun handleIntent(i: Intent?) {
-        if (i?.action == Intent.ACTION_VIEW) i.data?.let { vm.openUri(it) }
+        if (i?.action == Intent.ACTION_VIEW) i.data?.let {
+            runCatching { contentResolver.takePersistableUriPermission(it, Intent.FLAG_GRANT_READ_URI_PERMISSION) }
+            vm.openUri(it)
+        }
     }
 }
 

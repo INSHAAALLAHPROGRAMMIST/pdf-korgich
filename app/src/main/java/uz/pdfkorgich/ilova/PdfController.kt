@@ -138,18 +138,71 @@ class PdfController(app: Application) : AndroidViewModel(app) {
 
     // ================================================================ oçiş
 
-    fun openUri(uri: Uri) {
+    // ---- oçilganlar tarixi
+    private val recentStore = RecentStore(app)
+    var recents by mutableStateOf(recentStore.list())
+        private set
+    private var currentUri: Uri? = null
+
+    fun thumbFile(r: Recent): File = recentStore.thumbFile(r.id)
+
+    fun removeRecent(r: Recent) {
+        recents = recentStore.remove(r.id)
+    }
+
+    /** Birinçi sahifaning kiçik rasmi bilan tarixga yozadi. Xatosi tarixdan boşqa hech narsani buzmaydi. */
+    private suspend fun recordRecent() {
+        val uri = currentUri ?: return
+        try {
+            val id = recentStore.idFor(uri)
+            val target = withContext(Dispatchers.IO) { recentStore.reopenTarget(uri, work) }
+            val thumb = withContext(ed) {
+                val s = engine.sizes.firstOrNull() ?: return@withContext null
+                val w = 320
+                engine.render(0, w, (w * s.h / s.w).roundToInt().coerceIn(1, 900))
+            }
+            if (thumb != null) {
+                withContext(Dispatchers.IO) { recentStore.saveThumb(id, thumb) }
+                thumb.recycle()
+            }
+            recents = recentStore.add(Recent(id, target, name, System.currentTimeMillis()))
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Throwable) {
+            // tarix ixtiyoriy: xato bölsa, indamay o'tkazib yuboriladi
+        }
+    }
+
+    /** Hujjatni yopib, oçilganlar röyxatiga qaytadi. */
+    fun closeDocument() {
+        if (dirty) {
+            message = "Saqlanmagan özgarişlar bor: avval «Saqlaş»"
+            return
+        }
+        viewModelScope.launch {
+            withContext(ed) { engine.close() }
+            resetForNewDocument()
+            stopPresent()
+            currentUri = null
+            bitmaps.evictAll()
+        }
+    }
+
+    fun openUri(uri: Uri, displayName: String? = null) {
         viewModelScope.launch {
             busy = true
             try {
                 val label = withContext(Dispatchers.IO) { copyToWork(uri) }
-                name = label
+                name = displayName ?: label
+                currentUri = uri
                 resetForNewDocument()
                 tryLoad(null)
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Throwable) {
                 message = "Faylni oçib bölmadi"
+                // oçilmaydigan fayl tarixda qolmasin
+                recents.firstOrNull { it.uri == uri.toString() }?.let { recents = recentStore.remove(it.id) }
             } finally {
                 busy = false
             }
@@ -235,6 +288,7 @@ class PdfController(app: Application) : AndroidViewModel(app) {
         }
         password = pw
         afterLoad()
+        recordRecent()
     }
 
     /** Fayl (yoki özgartirilgan nusxa) yangidan oçilgandan keyin. */
@@ -365,6 +419,8 @@ class PdfController(app: Application) : AndroidViewModel(app) {
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Throwable) {
+                // matn sahifasini oçib bölmadi: jim o'tkazib yubormay, sababini körsatamiz (aks holda "rasm tanlandi" bölib qoladi)
+                message = "Matnni oqib bölmadi: ${e.message ?: e.javaClass.simpleName}"
                 null
             }
             if (r == null) {
@@ -700,7 +756,17 @@ class PdfController(app: Application) : AndroidViewModel(app) {
                     }
                     dirty = true
                     val wordCount = results.values.sumOf { it.size }
-                    message = "${results.size} ta sahifada $wordCount ta so'z tanildi" + if (stopped) " (to'xtatildi)" else ""
+                    // tekşiruv: Pdfium yöşirin qatlamni haqiqatan oqiyaptimi va birinçi so'z ustiga bosiş matnni topadimi
+                    val probe = withContext(ed) {
+                        runCatching {
+                            val p = results.keys.first()
+                            val w = results.getValue(p).first().rect
+                            val n = engine.charCount(p)
+                            val hit = engine.charAt(p, (w.l + w.r) / 2f, (w.t + w.b) / 2f)
+                            "Pdfium: $n belgi, bosiş=$hit"
+                        }.getOrElse { "Pdfium xatosi: ${it.message ?: it.javaClass.simpleName}" }
+                    }
+                    message = "$wordCount ta so'z tanildi. $probe" + if (stopped) " (to'xtatildi)" else ""
                 }
             } catch (e: CancellationException) {
                 throw e
