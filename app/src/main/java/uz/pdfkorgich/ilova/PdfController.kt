@@ -282,7 +282,7 @@ class PdfController(app: Application) : AndroidViewModel(app) {
         return l
     }
 
-    fun setZoom(z: Float) {
+    fun changeZoom(z: Float) {
         zoom = z.coerceIn(1f, 4f)
     }
 

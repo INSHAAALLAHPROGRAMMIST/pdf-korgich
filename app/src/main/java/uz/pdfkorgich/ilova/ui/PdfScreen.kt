@@ -242,7 +242,7 @@ private fun MainBar(
                     DropdownMenuItem(
                         text = { Text("Masştab 100%") },
                         enabled = c.zoom != 1f,
-                        onClick = { menu = false; c.setZoom(1f) },
+                        onClick = { menu = false; c.changeZoom(1f) },
                     )
                     HorizontalDivider()
                     DropdownMenuItem(
@@ -430,7 +430,7 @@ private fun Modifier.pinchZoom(c: PdfController): Modifier = pointerInput(Unit) 
             val ev = awaitPointerEvent(PointerEventPass.Initial)
             if (ev.changes.count { it.pressed } >= 2) {
                 val z = ev.calculateZoom()
-                if (z != 1f) c.setZoom(c.zoom * z)
+                if (z != 1f) c.changeZoom(c.zoom * z)
                 ev.changes.forEach { it.consume() }
             }
         } while (ev.changes.any { it.pressed })
