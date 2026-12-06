@@ -72,7 +72,7 @@ object OcrLayer {
                 val sizePt = (lineH * dispH * 0.75f).coerceAtLeast(1f)
                 val baseV = bottom - 0.22f * lineH
                 cs.setFont(font, sizePt)
-                for ((k, w) in line.withIndex()) {
+                for (w in line) {
                     val clean = sanitize(font, w.text, cache)
                     if (clean.isEmpty()) continue
                     val natural = font.getStringWidth(clean) / 1000f * sizePt
@@ -86,8 +86,8 @@ object OcrLayer {
                     val (ax, ay) = unit(right.x - o.x, right.y - o.y)
                     val (bx, by) = unit(up.x - o.x, up.y - o.y)
                     cs.setTextMatrix(Matrix(ax * sx, ay * sx, bx, by, o.x, o.y))
-                    // so'zlar aro bo'şliq: satr içida har so'zdan keyin probel (nusxada so'zlar yopişmasin)
-                    cs.showText(if (k < line.lastIndex) "$clean " else clean)
+                    // har so'zdan keyin probel (satr oxirida ham): nusxada so'zlar va satrlar yopişmasin
+                    cs.showText("$clean ")
                 }
             }
             cs.endText()

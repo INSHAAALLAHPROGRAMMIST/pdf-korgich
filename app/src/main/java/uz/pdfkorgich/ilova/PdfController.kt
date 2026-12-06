@@ -27,6 +27,7 @@ import kotlinx.coroutines.asCoroutineDispatcher
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import uz.pdfkorgich.ilova.engine.CropSel
+import uz.pdfkorgich.ilova.engine.HandlePos
 import uz.pdfkorgich.ilova.engine.Highlight
 import uz.pdfkorgich.ilova.engine.ImageHit
 import uz.pdfkorgich.ilova.engine.ImagePdf
@@ -457,6 +458,52 @@ class PdfController(app: Application) : AndroidViewModel(app) {
                     else -> Selection(ap, a.first, ap, a.last)
                 }
             }
+        }
+    }
+
+    // ---- tanlanma uçlaridagi tutqiçlar
+    private var handleFixed: Pair<Int, Int>? = null
+
+    /** Tutqiç joylari: tanlanmaning birinçi belgisining çap-past nuqtasi va so'nggi belgisining o'ng-past nuqtasi. */
+    suspend fun selectionHandles(): Pair<HandlePos?, HandlePos?> {
+        val s = selection ?: return Pair(null, null)
+        return try {
+            withContext(ed) {
+                val a = engine.rects(s.startPage, s.startIdx, s.startIdx).firstOrNull()
+                val b = engine.rects(s.endPage, s.endIdx, s.endIdx).lastOrNull()
+                Pair(
+                    a?.let { HandlePos(s.startPage, it.l, it.b) },
+                    b?.let { HandlePos(s.endPage, it.r, it.b) },
+                )
+            }
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Throwable) {
+            Pair(null, null)
+        }
+    }
+
+    /** Tutqiç tortişi boşlandi: [start] — boşidagi tutqiç; qarama-qarshi uç qotib turadi. */
+    fun beginHandleDrag(start: Boolean) {
+        val s = selection ?: return
+        handleFixed = if (start) Pair(s.endPage, s.endIdx) else Pair(s.startPage, s.startIdx)
+    }
+
+    fun dragHandle(page: Int, u: Float, v: Float) {
+        val fixed = handleFixed ?: return
+        selJob?.cancel()
+        selJob = viewModelScope.launch {
+            val i = try {
+                withContext(ed) { engine.charAtOrEdge(page, u, v) }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Throwable) {
+                -1
+            }
+            if (i < 0) return@launch
+            val movingFirst = page < fixed.first || (page == fixed.first && i <= fixed.second)
+            selection = if (movingFirst) Selection(page, i, fixed.first, fixed.second)
+            else Selection(fixed.first, fixed.second, page, i)
         }
     }
 

@@ -71,6 +71,7 @@ class PdfEngine(context: Context) {
     val isOpen: Boolean get() = doc != null
 
     private fun closeText() {
+        marginPage = -1 // hujjat özgarsa, çetlar qayta hisoblanadi
         runCatching { textTp?.close() }
         runCatching { textPage?.close() }
         textTp = null
@@ -183,13 +184,45 @@ class PdfEngine(context: Context) {
         (0 until n).mapNotNull { i -> tp.textPageGetRect(i)?.let { norm(index, p, it) } }
     }
 
-    /** [a]..[b] (har qanday tartibda) belgilar oralig'idagi matn. */
+    private var marginPage = -1
+    private var marginL = 0f
+    private var marginR = 0f
+
+    /** Sahifadagi matn blokining çap va o'ng çeti (2% va 98% pertsentil: tasodifiy chiqib turgan belgilar hisobga olinmaydi). */
+    private fun margins(index: Int, tp: PdfTextPage): Pair<Float, Float> {
+        if (marginPage != index) {
+            val lefts = ArrayList<Float>()
+            val rights = ArrayList<Float>()
+            for (i in 0 until tp.textPageCountChars()) {
+                if (tp.textPageGetUnicode(i).isWhitespace()) continue
+                val r = tp.textPageGetCharBox(i) ?: continue
+                lefts += min(r.left, r.right)
+                rights += max(r.left, r.right)
+            }
+            lefts.sort()
+            rights.sort()
+            marginL = if (lefts.isEmpty()) 0f else lefts[(lefts.size * 0.02f).toInt()]
+            marginR = if (rights.isEmpty()) 1f else rights[((rights.size - 1) * 0.98f).toInt()]
+            marginPage = index
+        }
+        return Pair(marginL, marginR)
+    }
+
+    /**
+     * [a]..[b] (har qanday tartibda) belgilar oralig'idagi matn. Qator o'tişlari: gap davom etsa — probel,
+     * haqiqiy qator/abzas oxirida (qator hoşiyagaçha yetmagan yoki oralig'i katta) — Enter. ([joinLines])
+     */
     fun textRange(index: Int, a: Int, b: Int): String = withText(index) { _, tp ->
         val start = min(a, b)
         val count = abs(b - a) + 1
-        (tp.textPageGetText(start, count) ?: "")
-            .trimEnd('\u0000')
-            .replace("\r\n", "\n")
+        val raw = (tp.textPageGetText(start, count) ?: "").trimEnd('\u0000')
+        val boxes = ArrayList<FloatArray?>(raw.length)
+        for (i in raw.indices) {
+            val box = if (raw[i].isWhitespace()) null else tp.textPageGetCharBox(start + i)
+            boxes += box?.let { floatArrayOf(min(it.left, it.right), min(it.top, it.bottom), max(it.left, it.right), max(it.top, it.bottom)) }
+        }
+        val (l, r) = margins(index, tp)
+        joinLines(raw, boxes, l, r).replace("\r\n", "\n")
     }
 
     fun pageText(index: Int): String = withText(index) { _, tp ->
@@ -254,6 +287,60 @@ class PdfEngine(context: Context) {
         }
         return hits
     }
+}
+
+/**
+ * Matndagi satr o'tişlarini tartibga soladi. [boxes] — har belgining qutisi [chap, past, o'ng, yuqori] (PDF fazosi,
+ * y yuqoriga) yoki bo'şliq belgisida null; [left]/[right] — sahifadagi matn bloki çetlari.
+ *
+ * Ikki qo'şni belgi turli qatorda bölsa (va keyingisi oldingining o'ngida emas), orasidagi bo'şliq şu bilan almaştiriladi:
+ * - qator oralig'i katta (bö'ş qator, sarlavha) yoki oldingi qator hoşiyagaçha yetmagan (abzas/qator oxiri) — Enter;
+ * - aks holda (gap keyingi qatorda davom etadi) — probel; qator defis bilan tugasa — hech narsa (so'z yopişadi).
+ */
+internal fun joinLines(text: String, boxes: List<FloatArray?>, left: Float, right: Float): String {
+    val width = max(right - left, 1f)
+
+    fun newLine(a: FloatArray, b: FloatArray): Boolean {
+        val h = min(a[3] - a[1], b[3] - b[1])
+        if (h <= 0f) return false
+        val jump = abs((a[1] + a[3]) / 2f - (b[1] + b[3]) / 2f)
+        // yangi qator: pastga (yoki yuqoriga) sakraydi va oldingining o'ngida davom etmaydi (ustki/pastki indeks emas)
+        return jump > 0.6f * h && b[0] <= a[0] + 0.5f * (a[2] - a[0])
+    }
+
+    fun separator(a: FloatArray, b: FloatArray, prevChar: Char): String {
+        val lineH = max(a[3] - a[1], b[3] - b[1])
+        val gap = abs((a[1] + a[3]) / 2f - (b[1] + b[3]) / 2f)
+        if (gap > 1.6f * lineH) return "\n"
+        if (a[2] < right - 0.12f * width) return "\n"
+        return if (prevChar == '-' || prevChar == '‐' || prevChar == '­') "" else " "
+    }
+
+    val sb = StringBuilder()
+    var prev = -1
+    var i = 0
+    val n = text.length
+    while (i < n) {
+        val c = text[i]
+        if (c.isWhitespace()) {
+            var j = i
+            while (j < n && text[j].isWhitespace()) j++
+            val a = if (prev >= 0) boxes.getOrNull(prev) else null
+            val b = if (j < n) boxes.getOrNull(j) else null
+            if (a != null && b != null && newLine(a, b)) sb.append(separator(a, b, text[prev])) else sb.append(text, i, j)
+            i = j
+            continue
+        }
+        if (prev >= 0 && prev == i - 1) {
+            val a = boxes.getOrNull(prev)
+            val b = boxes.getOrNull(i)
+            if (a != null && b != null && newLine(a, b)) sb.append(separator(a, b, text[prev]))
+        }
+        sb.append(c)
+        prev = i
+        i++
+    }
+    return sb.toString()
 }
 
 /**

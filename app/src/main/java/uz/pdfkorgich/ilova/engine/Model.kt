@@ -24,6 +24,9 @@ data class Selection(val startPage: Int, val startIdx: Int, val endPage: Int, va
     val pages: IntRange get() = startPage..endPage
 }
 
+/** Tanlanma uçidagi tutqiç joyi: [page] sahifaning (u, v) nuqtasi (matn qatorining pastki çeti). */
+data class HandlePos(val page: Int, val u: Float, val v: Float)
+
 data class Highlight(val page: Int, val rects: List<NRect>, val color: Int)
 
 /** [width] — sahifa enining ulüşi sifatida. */

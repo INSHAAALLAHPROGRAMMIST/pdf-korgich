@@ -5,6 +5,7 @@ package uz.pdfkorgich.ilova.ui
 import android.app.Activity
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -112,6 +113,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import uz.pdfkorgich.ilova.PdfController
 import uz.pdfkorgich.ilova.Recent
+import uz.pdfkorgich.ilova.engine.HandlePos
 import uz.pdfkorgich.ilova.engine.Tool
 import kotlin.math.roundToInt
 
@@ -414,6 +416,11 @@ private fun DocumentView(c: PdfController, listState: LazyListState) {
     var prevZoom by remember { mutableFloatStateOf(1f) }
     // matn tanlaş sürişi davomida barmoqning körinma maydoni (viewport) içidagi joyi
     var dragPos by remember { mutableStateOf<Offset?>(null) }
+    val drag = remember { DragState() }
+    // tanlanma uçlaridagi tutqiçlar (boşi, oxiri)
+    val handles by produceState<Pair<HandlePos?, HandlePos?>>(Pair(null, null), c.selection) {
+        value = c.selectionHandles()
+    }
 
     // masştab özgarganda markaz joyida qolsin
     LaunchedEffect(Unit) {
@@ -462,6 +469,45 @@ private fun DocumentView(c: PdfController, listState: LazyListState) {
         }
         // pointerInput bir marta ishga tuşadi: unga eskirgan resolve (eski masştab) tuşib qolmasin
         val currentResolve by rememberUpdatedState(resolve)
+        // Sahifadagi (u, v) nuqtaning viewport koordinatasi (körinmasa null): tutqiçlarni çizişi va bosişni aniqlaş uçun.
+        val toViewport: (HandlePos) -> Offset? = tv@{ h ->
+            val item = listState.layoutInfo.visibleItemsInfo.firstOrNull { it.index == h.page } ?: return@tv null
+            val gap = with(density) { 3.dp.toPx() }
+            val pageH = (item.size - 2 * gap).coerceAtLeast(1f)
+            val pageLeft = with(density) { 6.dp.toPx() } - hState.value
+            val pageW = with(density) { (contentW - 12.dp).toPx() }.coerceAtLeast(1f)
+            Offset(pageLeft + h.u * pageW, item.offset + gap + h.v * pageH)
+        }
+        val handleDrop = with(density) { 10.dp.toPx() }
+        // Barmoq tushgan joy tutqiç ustidami? Ha bölsa, tortiş rejimini boşlaydi.
+        val hitHandle: (Offset) -> Boolean = hit@{ p ->
+            val radius = with(density) { 30.dp.toPx() }
+            var bestMode = 0
+            var bestDist = radius
+            var attach = Offset.Zero
+            handles.first?.let(toViewport)?.let { pt ->
+                val d = (Offset(pt.x, pt.y + handleDrop) - p).getDistance()
+                if (d < bestDist) { bestMode = 2; bestDist = d; attach = pt }
+            }
+            handles.second?.let(toViewport)?.let { pt ->
+                val d = (Offset(pt.x, pt.y + handleDrop) - p).getDistance()
+                if (d < bestDist) { bestMode = 3; bestDist = d; attach = pt }
+            }
+            if (bestMode == 0) return@hit false
+            drag.mode = bestMode
+            drag.off = attach - p // barmoq tutqiç ostida: nishon matn qatoridagi nuqta
+            c.beginHandleDrag(bestMode == 2)
+            true
+        }
+        // Barmoq harakati: rejimga qarab tanlanmani kengaytiradi yoki tutqiçni suradi.
+        val moveSelection: (Offset) -> Unit = { p ->
+            when (drag.mode) {
+                1 -> currentResolve(p)?.let { c.extendSelect(it.first, it.second, it.third) }
+                2, 3 -> currentResolve(p + drag.off)?.let { c.dragHandle(it.first, it.second, it.third) }
+            }
+        }
+        val currentHit by rememberUpdatedState(hitHandle)
+        val currentMove by rememberUpdatedState(moveSelection)
         // Tanlaş davomida barmoq yuqori/past çetga yaqin bölsa, ekran özi aylanadi va tanlanma kengayadi.
         LaunchedEffect(dragPos != null) {
             while (dragPos != null) {
@@ -476,7 +522,7 @@ private fun DocumentView(c: PdfController, listState: LazyListState) {
                     }
                     if (speed != 0f) {
                         listState.scrollBy(speed)
-                        currentResolve(p)?.let { c.extendSelect(it.first, it.second, it.third) }
+                        currentMove(p)
                     }
                 }
                 delay(24)
@@ -485,7 +531,7 @@ private fun DocumentView(c: PdfController, listState: LazyListState) {
         Box(
             Modifier
                 .fillMaxSize()
-                .selectGestures(c, { currentResolve(it) }) { dragPos = it }
+                .selectGestures(c, drag, { currentResolve(it) }, { currentHit(it) }, { currentMove(it) }) { dragPos = it }
                 .horizontalScroll(hState),
         ) {
             LazyColumn(
@@ -505,7 +551,23 @@ private fun DocumentView(c: PdfController, listState: LazyListState) {
                 }
             }
         }
+        // Tanlanma uçlaridagi tutqiçlar (bosişlarni tutmaydi: ular pastdagi qatlamga ötadi)
+        val handleColor = MaterialTheme.colorScheme.primary
+        Canvas(Modifier.fillMaxSize()) {
+            val r = 8.dp.toPx()
+            for (h in listOf(handles.first, handles.second)) {
+                val pt = h?.let(toViewport) ?: continue
+                drawLine(handleColor, pt, Offset(pt.x, pt.y + handleDrop), strokeWidth = 2.dp.toPx())
+                drawCircle(handleColor, r, Offset(pt.x, pt.y + handleDrop + r * 0.6f))
+            }
+        }
     }
+}
+
+/** Tanlaş harakati holati: 0 yöq, 1 so'z bo'yiça kengaytiriş, 2 boşi tutqiçi, 3 oxiri tutqiçi. */
+private class DragState {
+    var mode = 0
+    var off = Offset.Zero
 }
 
 /**
@@ -516,12 +578,34 @@ private fun DocumentView(c: PdfController, listState: LazyListState) {
  */
 private fun Modifier.selectGestures(
     c: PdfController,
+    state: DragState,
     resolve: (Offset) -> Triple<Int, Float, Float>?,
+    onHandleDown: (Offset) -> Boolean,
+    onMove: (Offset) -> Unit,
     onDrag: (Offset?) -> Unit,
 ): Modifier = pointerInput(c.tool) {
     if (c.tool != Tool.Select) return@pointerInput
     awaitEachGesture {
         val down = awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
+        // tutqiçni tortiş: darhol boşlanadi (uzoq bosiş kerak emas), aylantirişga o'tib ketmaydi
+        if (onHandleDown(down.position)) {
+            down.consume()
+            try {
+                onDrag(down.position)
+                while (true) {
+                    val ev = awaitPointerEvent(PointerEventPass.Initial)
+                    val ch = ev.changes.firstOrNull { it.id == down.id } ?: break
+                    ev.changes.forEach { it.consume() }
+                    if (!ch.pressed) break
+                    onDrag(ch.position)
+                    onMove(ch.position)
+                }
+            } finally {
+                onDrag(null)
+                state.mode = 0
+            }
+            return@awaitEachGesture
+        }
         var last = down.position
         var tapped = false
         var cancelled = false
@@ -557,6 +641,8 @@ private fun Modifier.selectGestures(
         // uzoq bosiş: tanlaş boşlandi
         val start = resolve(last) ?: return@awaitEachGesture
         try {
+            state.mode = 1
+            state.off = Offset.Zero
             c.startSelect(start.first, start.second, start.third)
             onDrag(last)
             while (true) {
@@ -565,10 +651,11 @@ private fun Modifier.selectGestures(
                 ev.changes.forEach { it.consume() }
                 if (!ch.pressed) break
                 onDrag(ch.position)
-                resolve(ch.position)?.let { c.extendSelect(it.first, it.second, it.third) }
+                onMove(ch.position)
             }
         } finally {
             onDrag(null)
+            state.mode = 0
         }
     }
 }
