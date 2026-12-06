@@ -2,6 +2,10 @@ package uz.pdfkorgich.ilova.engine
 
 import android.content.Context
 import android.graphics.Bitmap
+import com.googlecode.leptonica.android.AdaptiveMap
+import com.googlecode.leptonica.android.Convert
+import com.googlecode.leptonica.android.Pix
+import com.googlecode.leptonica.android.ReadFile
 import com.googlecode.tesseract.android.TessBaseAPI
 import java.io.File
 
@@ -55,7 +59,37 @@ class OcrEngine(private val context: Context) {
 
         /** [bmp] dagi so'zlar: quti köringan sahifaga nisbatan 0..1 da. Ishonçi past so'zlar tashlanadi. */
         fun recognize(bmp: Bitmap): List<OcrWord> {
-            api.setImage(bmp)
+            // Soya va notekis yoritilişni tekislaş: Tesseract butun suratga bitta yorug'lik çegarasi qö'yadi,
+            // şuning uçun soya tuşgan joydagi harflar yö'qolardi. Tekislaş bölmasa, surat özgarmay beriladi.
+            val flat = flatten(bmp)
+            try {
+                if (flat != null) api.setImage(flat) else api.setImage(bmp)
+                return readWords(bmp)
+            } finally {
+                flat?.recycle()
+            }
+        }
+
+        private fun flatten(bmp: Bitmap): Pix? = try {
+            val src = ReadFile.readBitmap(bmp)
+            if (src == null) {
+                null
+            } else {
+                val gray = Convert.convertTo8(src)
+                if (gray !== src) src.recycle()
+                val norm = AdaptiveMap.backgroundNormMorph(gray)
+                if (norm == null) {
+                    gray
+                } else {
+                    if (norm !== gray) gray.recycle()
+                    norm
+                }
+            }
+        } catch (e: Throwable) {
+            null
+        }
+
+        private fun readWords(bmp: Bitmap): List<OcrWord> {
             api.getUTF8Text() // tanişni şu boşlaydi
             val iter = api.getResultIterator() ?: return emptyList()
             val bw = bmp.width.toFloat().coerceAtLeast(1f)

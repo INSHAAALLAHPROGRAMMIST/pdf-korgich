@@ -71,6 +71,7 @@ import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.runtime.withFrameNanos
@@ -459,6 +460,8 @@ private fun DocumentView(c: PdfController, listState: LazyListState) {
             val u = ((p.x - pageLeft) / pageW).coerceIn(0f, 1f)
             Triple(item.index, u, v)
         }
+        // pointerInput bir marta ishga tuşadi: unga eskirgan resolve (eski masştab) tuşib qolmasin
+        val currentResolve by rememberUpdatedState(resolve)
         // Tanlaş davomida barmoq yuqori/past çetga yaqin bölsa, ekran özi aylanadi va tanlanma kengayadi.
         LaunchedEffect(dragPos != null) {
             while (dragPos != null) {
@@ -473,7 +476,7 @@ private fun DocumentView(c: PdfController, listState: LazyListState) {
                     }
                     if (speed != 0f) {
                         listState.scrollBy(speed)
-                        resolve(p)?.let { c.extendSelect(it.first, it.second, it.third) }
+                        currentResolve(p)?.let { c.extendSelect(it.first, it.second, it.third) }
                     }
                 }
                 delay(24)
@@ -482,7 +485,7 @@ private fun DocumentView(c: PdfController, listState: LazyListState) {
         Box(
             Modifier
                 .fillMaxSize()
-                .selectGestures(c, resolve) { dragPos = it }
+                .selectGestures(c, { currentResolve(it) }) { dragPos = it }
                 .horizontalScroll(hState),
         ) {
             LazyColumn(
