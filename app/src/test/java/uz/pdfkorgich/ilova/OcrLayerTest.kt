@@ -173,8 +173,7 @@ class OcrLayerTest {
             OcrWord("ccc", NRect(0.17f, 0.16f, 0.27f, 0.19f), true),
         )
         val (text, _) = extract(layer(blank(), words))
-        val lines = text.replace("", "").split("
-").map { it.trim() }.filter { it.isNotEmpty() }
+        val lines = text.replace("\r", "").split("\n").map { it.trim() }.filter { it.isNotEmpty() }
         assertEquals(text, listOf("aaa bbb", "C: ccc"), lines)
     }
 
@@ -187,8 +186,7 @@ class OcrLayerTest {
             OcrWord("w$k", NRect(l, top, l + 0.10f, top + 0.03f), false)
         }
         val (text, _) = extract(layer(blank(), words))
-        val lines = text.replace("", "").split("
-").map { it.trim() }.filter { it.isNotEmpty() }
+        val lines = text.replace("\r", "").split("\n").map { it.trim() }.filter { it.isNotEmpty() }
         assertEquals(text, 1, lines.size)
     }
 
