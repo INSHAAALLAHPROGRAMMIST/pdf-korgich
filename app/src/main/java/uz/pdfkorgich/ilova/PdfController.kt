@@ -19,6 +19,7 @@ import androidx.compose.runtime.setValue
 import androidx.core.content.FileProvider
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
+import io.legere.pdfiumandroid.PdfPasswordException
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -209,7 +210,7 @@ class PdfController(app: Application) : AndroidViewModel(app) {
         } catch (e: CancellationException) {
             throw e
         } catch (e: Throwable) {
-            if (e.message?.contains("password", ignoreCase = true) == true) {
+            if (e is PdfPasswordException || e.message?.contains("password", ignoreCase = true) == true) {
                 needPassword = true
             } else {
                 message = "Bu fayl PDF emas yoki buzilgan"

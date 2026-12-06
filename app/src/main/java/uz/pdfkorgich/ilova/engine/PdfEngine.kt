@@ -7,10 +7,10 @@ import android.graphics.Rect
 import android.graphics.RectF
 import android.os.ParcelFileDescriptor
 import io.legere.pdfiumandroid.PdfDocument
+import io.legere.pdfiumandroid.PdfDocument.Bookmark
 import io.legere.pdfiumandroid.PdfPage
 import io.legere.pdfiumandroid.PdfTextPage
 import io.legere.pdfiumandroid.PdfiumCore
-import io.legere.pdfiumandroid.api.Bookmark
 import java.io.File
 import kotlin.math.abs
 import kotlin.math.max
@@ -41,9 +41,9 @@ class PdfEngine(context: Context) {
         try {
             val d = core.newDocument(fd, password)
             val n = d.getPageCount()
-            val raw = d.getPageSizes(72)
+            // 72 dpi: piksel = punkt (1/72 dyuym)
             sizes = List(n) { i ->
-                val s = raw.getOrNull(i)
+                val s = runCatching { d.openPage(i).use { it.getPageSize(72) } }.getOrNull()
                 if (s != null && s.width > 0 && s.height > 0) PageSize(s.width.toFloat(), s.height.toFloat())
                 else PageSize(612f, 792f)
             }
@@ -83,7 +83,7 @@ class PdfEngine(context: Context) {
         val d = doc ?: error("Hujjat yopilgan")
         if (textIndex != index) {
             closeText()
-            val p = d.openPage(index) ?: error("Sahifa oçilmadi")
+            val p = d.openPage(index)
             textPage = p
             textTp = p.openTextPage()
             textIndex = index
@@ -101,7 +101,7 @@ class PdfEngine(context: Context) {
         val bh = crop?.height() ?: h
         val bmp = Bitmap.createBitmap(max(bw, 1), max(bh, 1), Bitmap.Config.ARGB_8888)
         bmp.eraseColor(Color.WHITE)
-        val page = d.openPage(index) ?: error("Sahifa oçilmadi")
+        val page = d.openPage(index)
         page.use {
             it.renderPageBitmap(
                 bmp,
@@ -184,7 +184,7 @@ class PdfEngine(context: Context) {
         }
         // Matn ichidagi oddiy "https://..." yozuvlari (havola annotatsiyasi bölmasa ham)
         runCatching {
-            tp.loadWebLink()?.use { wl ->
+            tp.loadWebLink().use { wl ->
                 for (i in 0 until wl.countWebLinks()) {
                     val url = wl.getURL(i, 2048)?.trimEnd('\u0000')?.takeIf { it.isNotBlank() } ?: continue
                     for (j in 0 until wl.countRects(i)) {

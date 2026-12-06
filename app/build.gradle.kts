@@ -86,7 +86,7 @@ dependencies {
     implementation("org.jetbrains.kotlinx:kotlinx-coroutines-android:1.9.0")
 
     // PDF'ni körsatiş, matn va havolalarni oqiş (Google Pdfium)
-    implementation("io.legere:pdfiumandroid:2.0.3")
+    implementation("io.legere:pdfiumandroid:1.0.35")
     // PDF'ga yozuv (belgi, çizma) qöşiş va sahifalar bilan işlaş
     implementation("com.tom-roush:pdfbox-android:2.0.27.0")
 
