@@ -5,12 +5,14 @@ Kiçik Android ilova: PDF oçadi, matn va rasmni nusxalaydi, havolalarni oçadi,
 ## Imkoniyatlar
 
 - PDF oçiş: ilova ichidan yoki boşqa ilovadan «Bu bilan oç»; parolli fayllar; vertikal aylantiriş; 2 barmoq bilan kattalaştiriş.
-- Matn: uzoq bosib so'z tanlaş, sürib kengaytiriş; Nusxa, Hammasi, Ulaş.
+- Matn: uzoq bosib so'z tanlaş, ikkala uçidagi tutqiçni sürib kengaytiriş; Nusxa, Hammasi, Ulaş. Nusxada qatorlar orasida probel, Enter esa faqat qator/abzas oxirida.
 - Rasm: rasm ustida uzoq bosilsa, şu rasm tanlanadi (sahifa mazmunidagi rasmlarning joyi PdfBox bilan topiladi, Sumatra'dagi «Copy Image» kabi) va asl piksel o'lçamida PNG sifatida nusxalanadi yoki ulaşiladi. Çizma va jadval uçun «Rasm» vositasida soha qö'lda tanlanadi.
 - Havolalar: sayt havolalari brauzerda oçiladi (faqat http, https, mailto, tel); hujjat ichidagi havolalar sahifaga ötadi.
 - Taqdimot (ijro etiş): menyudan; to'liq ekran, sahifa ekranga siğadi, ekran öçmaydi. Almaştiriş: surib, ekranning çap üçdan birini (orqaga) yoki qolgan qismini (oldinga) bosib, hajm tugmalari yoki klikker bilan. Animatsiya va özgarişlar (PowerPoint effektlari) PDF'da yöq: har sahifa tayyor surat sifatida körsatiladi.
 - Qidiriş (o' va g' dagi apostrof turlari — ' ʻ ʼ ‘ ’ — farqlanmaydi), mundarija, sahifaga öt, qaranğı rejim.
 - OCR (offlayn, Tesseract): skanerlangan PDF yoki JPG/PNG rasm oçilib, menyudan «Matnni tani» tanlanadi (til: o'zbek lotin va kirill, rus, ingliz). Tanilgan matn PDF'ga körinmas qatlam bölib yoziladi: sahifa körinişi özgarmaydi, lekin matn tanlanadi, nusxalanadi va qidiriladi. Matni bor sahifalar o'tkazib yuboriladi.
+- Oçilganlar: ilova boş bölganda avval oçilgan fayllar plitalar bölib körinadi.
+- Toza körinişi (faqat körsatiş) va Toza nusxa (faylga yozadi, matnsiz sahifalar uçun): soya va notekis yoritilişni tekislab, kulrang yoki qora-oq qiladi. Soyali suratni avval Toza nusxa, keyin OCR qiling.
 - Tahrir: matnni belgilaş (haqiqiy PDF annotatsiyasi), qalam bilan çizma, sahifani aylantiriş va öçiriş. Asl fayl özgarmaydi: «Saqlaş» yangi nusxa yozadi.
 
 ## Çegaralar
@@ -18,9 +20,12 @@ Kiçik Android ilova: PDF oçadi, matn va rasmni nusxalaydi, havolalarni oçadi,
 - Mavjud matn va rasmni PDF ichida özgartirib bölmaydi (PDF'da matn qatorlari emas, joylaştirilgan harflar bor).
 - Matn tanlaş sahifalar aro davom etadi (sürişda ekran özi aylanadi). Sahifa raqami, sarlavha va boşqa yön matnlar ham nusxaga tuşadi: ular olib taşlanmaydi.
 - Skanerlangan (rasmli) PDF'da matn bölmasa, avval «Matnni tani» (OCR) kerak. OCR aniqligi suratning sifatiga bog'liq (xira, qiyşiq, qo'lyozma matnda yomon), o'zbek modeli esa ruscha va inglizça'dan kamroq tekşirilgan: natijani köz bilan tekşirib çiqing.
-- OCR sekin: telefonga qarab bir sahifa 5–30 soniya; jarayonda ilovani yopmang.
+- OCR sekin: telefonga qarab bir sahifa 5–30 soniya; jarayonda ilovani yopmang. Yaxşi yoritilgan suratda natija yaxşi; soyali suratda quyi-çap qatorlar buzilişi mumkin, qisqa so'zlarda kirill-lotin adaşuvi uçraydi.
+- Toza nusxa tajribaviy: faqat matnsiz sahifalar, havola va çizmalar yö'qoladi, rasm va diagramma qora-oq rejimda buzilişi mumkin.
 - Rasm nusxasi «sahifada körinişi» bölib çiziladi (qirqilgan rasm qirqilgan holda), asl oqim (stream) ko'çirilmaydi. Qatorli (inline) rasmlar va rasm üstidagi matn bölsa, matn ustuvor.
 - Çizmalar sahifa mazmuniga qöşiladi: saqlangandan keyin öçirib bölmaydi.
+
+Versiyalar va özgarişlar: [`RELEASE_NOTES.md`](RELEASE_NOTES.md).
 
 ## Litsenziya
 

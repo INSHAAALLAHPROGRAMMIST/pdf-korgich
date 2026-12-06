@@ -1,0 +1,39 @@
+# PDF Körgiç: versiyalar tarixi
+
+## v0.2 (main'da; hali release çiqarilmagan)
+
+Ilova versiyasi yiğiş raqami bilan belgilanadi (`0.2.<yiğiş>`). Quyidagilar v0.1.9'dan keyin qö'şilgan.
+
+### Yangi
+
+- **OCR (offlayn, Tesseract).** Skanerlangan PDF yoki JPG/PNG: menyudan «Matnni tani». Til: o'zbek (lotin, kirill), rus, ingliz. Tanilgan matn PDF'ga körinmas qatlam bölib yoziladi: sahifa körinişi özgarmaydi, matn tanlanadi, nusxalanadi, qidiriladi. Natija xabarida so'zlar soni, tashlangan ishonçsiz so'zlar va tanlangan tillar körinadi.
+- **JPG/PNG oçiş.** Rasm bir sahifali PDF qilinib oçiladi (150 dpi deb olinadi); EXIF aylantirişi hisobga olinadi.
+- **Toza körinişi** (menyu): sahifa kulrang yoki qora-oq körsatiladi, soya va notekis yoritiliş tekislanadi. Fayl özgarmaydi.
+- **Toza nusxa** (menyu, tajribaviy): matnsiz (skan, surat) sahifalarni tozalab, ~200 dpi rasm bölib faylga yozadi (kulrang yoki qora-oq; joriy sahifa yoki hammasi). Tavsiya tartibi: avval Toza nusxa, keyin OCR.
+- **Taqdimot (ijro etiş).** To'liq ekran, hajm tugmalari va klikker bilan almaştiriş.
+- **Oçilganlar tarixi.** Ilova boş bölganda avval oçilgan fayllar plita (miniatyura) bölib körinadi.
+- **Matn tanlaş tutqiçlari.** Tanlanma ikkala uçida tutqiç: sürib keyingi/oldingi so'zlarni qö'şiş.
+- **Sahifalar aro matn tanlaş.** Tanlanma sahifadan sahifaga davom etadi; sahifa raqami va sarlavha ham nusxaga tuşadi.
+- **Apostrofga befarq qidiriş.** o' va g' dagi ' ʻ ʼ ‘ ’ turlari farqlanmaydi.
+
+### Yaxşilandi
+
+- Nusxadagi qator o'tişlari: kamida probel; Enter faqat haqiqiy qator/abzas oxirida. Katta harf yoki belgi bilan boşlanadigan qatorlar (fayl yo'li, ro'yxat) alohida qatorda qoladi.
+- OCR qatlami: so'zlar geometriya bo'yiça qatorlarga ajratiladi; qiyşiq suratda har so'z özining qatorida çiqadi.
+- OCR: OCR bö'lgan qator bö'laklari (soya çegarasida) bir qatorga qayta yig'iladi; ikki ustunli jadval ajralib qoladi. OCR qö'ygan soxta probellar (juda kiçik oraliq) olib taşlanadi; 1–2 belgili shovqin so'zlarga yuqoriroq ishonç talab qilinadi.
+- Masştablangan sahifada matn tanlaş (oldin faqat rasm tanlanardi).
+
+### Olib taşlandi
+
+- «Kuçli soya» OCR rejimi (qora-oq çegara): sinovlarda har doim yomonlaştirdi.
+
+### Hali yö'q / çegaralar
+
+- OCR yengil Tesseract modellari bilan işlaydi (`tessdata_fast`). Yaxşi yoritilgan bosma matnda deyarli mukammal; soyali yoki xira suratda quyi-çap qatorlar buzilişi mumkin. Qisqa so'zlarda kirill-lotin adaşuvi uçraydi (masalan, `Нет` → `Het`).
+- Toza nusxa: faqat matnsiz sahifalarga; sahifadagi havola va çizmalar yö'qoladi; qaytarib bölmaydi (asl fayl özgarmaydi, «Saqlaş» yangi nusxa yozadi). Rasm va diagramma qora-oq rejimda buzilişi, soyali joyda esa suratdagi katta qora joylar oqarişi mumkin.
+- Qurilmada faqat muallifning sinovlari bölgan: OCR natijalari, tanlaş va tutqiçlar tasdiqlangan; taqdimot rejimi va oçilganlar plitalari keng sinalmagan.
+- APK ~45 MB (Tesseract va til modellari). Kiçraytiriş (ABI bo'yiça APK, ixtiyoriy modellar) hali qilinmagan.
+
+## v0.1.9 (pre-release)
+
+Birinçi ochiq versiya: PDF oçiş (parolli ham), matn va rasm nusxalaş, havolalar, qidiriş, mundarija, belgi va qalam bilan çizma, sahifani aylantiriş/öçiriş, saqlaş (yangi nusxa), qaranğı rejim.
