@@ -752,6 +752,7 @@ private fun OcrDialog(c: PdfController, page: Int, onDismiss: () -> Unit) {
     val langs = remember { c.ocrLanguages }
     var chosen by remember { mutableStateOf(c.savedOcrLangs()) }
     var all by remember { mutableStateOf(false) }
+    var strong by remember { mutableStateOf(c.savedOcrStrong()) }
     AlertDialog(
         onDismissRequest = onDismiss,
         title = { Text("Matnni tani (OCR)") },
@@ -791,6 +792,15 @@ private fun OcrDialog(c: PdfController, page: Int, onDismiss: () -> Unit) {
                         RadioButton(selected = all, onClick = null, modifier = Modifier.padding(8.dp))
                         Text("Hamma sahifa (matni yöqlari)")
                     }
+                    Row(
+                        Modifier
+                            .fillMaxWidth()
+                            .clickable { strong = !strong },
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Checkbox(checked = strong, onCheckedChange = null, modifier = Modifier.padding(8.dp))
+                        Text("Kuçli soya rejimi (soyali surat uçun)")
+                    }
                     Text(
                         "Tanilgan matn PDF'ga körinmas qatlam bölib yoziladi: matn tanlanadi, nusxalanadi, qidiriladi. Bir sahifa telefonda bir necha soniya oladi.",
                         style = MaterialTheme.typography.bodySmall,
@@ -803,7 +813,7 @@ private fun OcrDialog(c: PdfController, page: Int, onDismiss: () -> Unit) {
             TextButton(
                 enabled = langs.isNotEmpty() && chosen.isNotEmpty(),
                 onClick = {
-                    c.startOcr(all, page, langs.map { it.code }.filter { it in chosen })
+                    c.startOcr(all, page, langs.map { it.code }.filter { it in chosen }, strong)
                     onDismiss()
                 },
             ) { Text("Boşla") }

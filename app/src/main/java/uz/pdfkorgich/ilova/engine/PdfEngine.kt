@@ -295,7 +295,8 @@ class PdfEngine(context: Context) {
  *
  * Ikki qo'şni belgi turli qatorda bölsa (va keyingisi oldingining o'ngida emas), orasidagi bo'şliq şu bilan almaştiriladi:
  * - qator oralig'i katta (bö'ş qator, sarlavha) yoki oldingi qator hoşiyagaçha yetmagan (abzas/qator oxiri) — Enter;
- * - aks holda (gap keyingi qatorda davom etadi) — probel; qator defis bilan tugasa — hech narsa (so'z yopişadi).
+ * - aks holda: keyingi qator kiçik harf bilan boşlansa (gap davom etadi) — probel; defis bilan tugasa — hech narsa (so'z yopişadi);
+ *   bosh harf yoki belgi bilan boşlansa — Enter (ro'yxat, fayl yo'li, jadval qatori).
  */
 internal fun joinLines(text: String, boxes: List<FloatArray?>, left: Float, right: Float): String {
     val width = max(right - left, 1f)
@@ -308,12 +309,15 @@ internal fun joinLines(text: String, boxes: List<FloatArray?>, left: Float, righ
         return jump > 0.6f * h && b[0] <= a[0] + 0.5f * (a[2] - a[0])
     }
 
-    fun separator(a: FloatArray, b: FloatArray, prevChar: Char): String {
+    fun separator(a: FloatArray, b: FloatArray, prevChar: Char, nextChar: Char): String {
         val lineH = max(a[3] - a[1], b[3] - b[1])
         val gap = abs((a[1] + a[3]) / 2f - (b[1] + b[3]) / 2f)
         if (gap > 1.6f * lineH) return "\n"
         if (a[2] < right - 0.12f * width) return "\n"
-        return if (prevChar == '-' || prevChar == '‐' || prevChar == '­') "" else " "
+        // qator hoşiyagaçha yetgan: faqat keyingi qator kiçik harf bilan davom etsa, gap davomi deb ulanadi.
+        // (Fayl yo'llari, ro'yxat va jadval qatorlari ham hoşiyaga yaqin tugaydi: ular bosh harf yoki belgi bilan boshlanadi.)
+        if (prevChar == '-' || prevChar == '\u2010' || prevChar == '\u00AD') return if (nextChar.isLetter()) "" else "\n"
+        return if (nextChar.isLowerCase()) " " else "\n"
     }
 
     val sb = StringBuilder()
@@ -327,14 +331,14 @@ internal fun joinLines(text: String, boxes: List<FloatArray?>, left: Float, righ
             while (j < n && text[j].isWhitespace()) j++
             val a = if (prev >= 0) boxes.getOrNull(prev) else null
             val b = if (j < n) boxes.getOrNull(j) else null
-            if (a != null && b != null && newLine(a, b)) sb.append(separator(a, b, text[prev])) else sb.append(text, i, j)
+            if (a != null && b != null && newLine(a, b)) sb.append(separator(a, b, text[prev], text[j])) else sb.append(text, i, j)
             i = j
             continue
         }
         if (prev >= 0 && prev == i - 1) {
             val a = boxes.getOrNull(prev)
             val b = boxes.getOrNull(i)
-            if (a != null && b != null && newLine(a, b)) sb.append(separator(a, b, text[prev]))
+            if (a != null && b != null && newLine(a, b)) sb.append(separator(a, b, text[prev], c))
         }
         sb.append(c)
         prev = i

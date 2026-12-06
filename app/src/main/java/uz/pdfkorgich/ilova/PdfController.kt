@@ -746,6 +746,8 @@ class PdfController(app: Application) : AndroidViewModel(app) {
     val ocrLanguages: List<OcrEngine.Lang> get() = ocr.available()
 
     /** Oxirgi tanlangan tillar (mavjudlari ichidan); birinçi marta: o'zbek lotin. */
+    fun savedOcrStrong(): Boolean = prefs.getBoolean("ocr_strong", false)
+
     fun savedOcrLangs(): Set<String> {
         val have = ocrLanguages.map { it.code }.toSet()
         val saved = prefs.getStringSet("ocr_langs", null).orEmpty().filter { it in have }.toSet()
@@ -756,13 +758,13 @@ class PdfController(app: Application) : AndroidViewModel(app) {
      * Sahifa(lar)ni OCR qiladi va tanilgan matnni PDF'ga körinmas qatlam qilib yozadi. Matni bor sahifalar
      * o'tkazib yuboriladi (qayta yozilmasin). [allPages] bölmasa, faqat [page].
      */
-    fun startOcr(allPages: Boolean, page: Int, langs: List<String>) {
+    fun startOcr(allPages: Boolean, page: Int, langs: List<String>, strong: Boolean = false) {
         if (!isOpen || ocrJob?.isActive == true) return
         if (langs.isEmpty()) {
             message = "Kamida bitta til tanlang"
             return
         }
-        prefs.edit().putStringSet("ocr_langs", langs.toSet()).apply()
+        prefs.edit().putStringSet("ocr_langs", langs.toSet()).putBoolean("ocr_strong", strong).apply()
         ocrStop = false
         ocrJob = viewModelScope.launch {
             busy = true
@@ -776,6 +778,7 @@ class PdfController(app: Application) : AndroidViewModel(app) {
                     return@launch
                 }
                 val results = LinkedHashMap<Int, List<OcrWord>>()
+                var dropped = 0
                 ocrProgress = 0 to todo.size
                 withContext(Dispatchers.Default) {
                     ocr.open(langs).use { session ->
@@ -783,10 +786,11 @@ class PdfController(app: Application) : AndroidViewModel(app) {
                             if (ocrStop) break
                             val bmp = withContext(ed) { renderForOcr(p) }
                             val words = try {
-                                session.recognize(bmp)
+                                session.recognize(bmp, strong)
                             } finally {
                                 bmp.recycle()
                             }
+                            dropped += session.dropped
                             if (words.isNotEmpty()) results[p] = words
                             ocrProgress = (n + 1) to todo.size
                         }
@@ -813,7 +817,7 @@ class PdfController(app: Application) : AndroidViewModel(app) {
                             "Pdfium: $n belgi, bosiş=$hit"
                         }.getOrElse { "Pdfium xatosi: ${it.message ?: it.javaClass.simpleName}" }
                     }
-                    message = "$wordCount ta so'z tanildi. $probe" + if (stopped) " (to'xtatildi)" else ""
+                    message = "$wordCount ta so'z tanildi" + (if (dropped > 0) " ($dropped tasi ishonçsiz: tashlandi)" else "") + ". $probe" + if (stopped) " (to'xtatildi)" else ""
                 }
             } catch (e: CancellationException) {
                 throw e

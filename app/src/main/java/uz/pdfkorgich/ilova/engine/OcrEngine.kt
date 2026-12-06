@@ -3,6 +3,7 @@ package uz.pdfkorgich.ilova.engine
 import android.content.Context
 import android.graphics.Bitmap
 import com.googlecode.leptonica.android.AdaptiveMap
+import com.googlecode.leptonica.android.Binarize
 import com.googlecode.leptonica.android.Convert
 import com.googlecode.leptonica.android.Pix
 import com.googlecode.leptonica.android.ReadFile
@@ -57,11 +58,18 @@ class OcrEngine(private val context: Context) {
             api.setPageSegMode(TessBaseAPI.PageSegMode.PSM_AUTO)
         }
 
-        /** [bmp] dagi so'zlar: quti köringan sahifaga nisbatan 0..1 da. Ishonçi past so'zlar tashlanadi. */
-        fun recognize(bmp: Bitmap): List<OcrWord> {
+        /** Oxirgi tanişda ishonçsizligi uçun tashlangan so'zlar soni (diagnostika). */
+        var dropped = 0
+            private set
+
+        /**
+         * [bmp] dagi so'zlar: quti köringan sahifaga nisbatan 0..1 da. Ishonçi past so'zlar tashlanadi.
+         * [strong] — kuçli soya rejimi: soyadan keyin mahalliy kontrast tekislanadi va moslaşuvçan qora-oq qilinadi.
+         */
+        fun recognize(bmp: Bitmap, strong: Boolean = false): List<OcrWord> {
             // Soya va notekis yoritilişni tekislaş: Tesseract butun suratga bitta yorug'lik çegarasi qö'yadi,
             // şuning uçun soya tuşgan joydagi harflar yö'qolardi. Tekislaş bölmasa, surat özgarmay beriladi.
-            val flat = flatten(bmp)
+            val flat = flatten(bmp, strong)
             try {
                 if (flat != null) api.setImage(flat) else api.setImage(bmp)
                 return readWords(bmp)
@@ -70,7 +78,7 @@ class OcrEngine(private val context: Context) {
             }
         }
 
-        private fun flatten(bmp: Bitmap): Pix? = try {
+        private fun flatten(bmp: Bitmap, strong: Boolean): Pix? = try {
             val src = ReadFile.readBitmap(bmp)
             if (src == null) {
                 null
@@ -78,18 +86,39 @@ class OcrEngine(private val context: Context) {
                 val gray = Convert.convertTo8(src)
                 if (gray !== src) src.recycle()
                 val norm = AdaptiveMap.backgroundNormMorph(gray)
-                if (norm == null) {
+                val flat = if (norm == null) {
                     gray
                 } else {
                     if (norm !== gray) gray.recycle()
                     norm
                 }
+                if (strong) strongen(flat) else flat
             }
         } catch (e: Throwable) {
             null
         }
 
+        /** Soya ichidagi qora matn uçun: mahalliy kontrast tekislaş, keyin moslaşuvçan qora-oq. Xato bölsa, tekislangan rasm qoladi. */
+        private fun strongen(flat: Pix): Pix = try {
+            val contrast = AdaptiveMap.pixContrastNorm(flat)
+            if (contrast == null) {
+                flat
+            } else {
+                flat.recycle()
+                val bin = Binarize.otsuAdaptiveThreshold(contrast)
+                if (bin == null) {
+                    contrast
+                } else {
+                    contrast.recycle()
+                    bin
+                }
+            }
+        } catch (e: Throwable) {
+            flat
+        }
+
         private fun readWords(bmp: Bitmap): List<OcrWord> {
+            dropped = 0
             api.getUTF8Text() // tanişni şu boşlaydi
             val iter = api.getResultIterator() ?: return emptyList()
             val bw = bmp.width.toFloat().coerceAtLeast(1f)
@@ -105,7 +134,10 @@ class OcrEngine(private val context: Context) {
                         TessBaseAPI.PageIteratorLevel.RIL_TEXTLINE,
                         TessBaseAPI.PageIteratorLevel.RIL_WORD,
                     )
-                    if (text.isNotEmpty() && conf >= MIN_CONFIDENCE && r != null && r.width() > 0 && r.height() > 0) {
+                    // faqat belgilardan iborat «so'z» (-, =, |) odatda shovqin: tashlanadi, lekin hisobga olinmaydi
+                    val noise = text.none { it.isLetterOrDigit() }
+                    if (!noise && conf < MIN_CONFIDENCE) dropped++
+                    if (text.isNotEmpty() && !noise && conf >= MIN_CONFIDENCE && r != null && r.width() > 0 && r.height() > 0) {
                         val rect = NRect(
                             (r.left / bw).coerceIn(0f, 1f),
                             (r.top / bh).coerceIn(0f, 1f),
@@ -130,6 +162,6 @@ class OcrEngine(private val context: Context) {
     }
 
     companion object {
-        private const val MIN_CONFIDENCE = 35f
+        private const val MIN_CONFIDENCE = 20f
     }
 }

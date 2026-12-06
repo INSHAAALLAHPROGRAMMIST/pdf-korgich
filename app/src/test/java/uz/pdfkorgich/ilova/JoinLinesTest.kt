@@ -60,6 +60,16 @@ class JoinLinesTest {
     }
 
     @org.junit.Test
+    fun fullLinesStartingWithCapitalStayOnSeparateLines() {
+        // fayl yo'llari, ro'yxat: qatorlar hoşiyagaçha yetadi, lekin bosh harf bilan boşlanadi
+        for (sep in listOf("", "\r\n", " ")) {
+            val (t, b) = build(listOf(Triple("C:\\win\\sys\\aaaa.DLL", 0f, 100f), Triple("C:\\win\\sys\\bbbb.DLL", 0f, 88f)), sep)
+            val out = joinLines(t, b, 0f, 100f)
+            assertEquals("sep='$sep' -> $out", "C:\\win\\sys\\aaaa.DLL\nC:\\win\\sys\\bbbb.DLL", out)
+        }
+    }
+
+    @org.junit.Test
     fun hyphenAtLineEndJoinsWithoutSpace() {
         val (t, b) = build(listOf(Triple("aaaa bbbb cccc ddd-", 0f, 100f), Triple("eeee ffff", 0f, 88f)), "")
         assertEquals("aaaa bbbb cccc ddd-eeee ffff", joinLines(t, b, 0f, 100f))
