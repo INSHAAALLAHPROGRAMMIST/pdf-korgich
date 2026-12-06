@@ -93,7 +93,8 @@ class PdfController(app: Application) : AndroidViewModel(app) {
     var penColor by mutableIntStateOf(0xFFD32F2F.toInt())
     val highlights = mutableStateListOf<Highlight>()
     val strokes = mutableStateListOf<Stroke>()
-    private val undoStack = ArrayDeque<Char>()
+    /** (tur, nechta): 'H' belgi, 'S' çizma. Bir tanlanma bir nechta sahifada belgi qö'şsa ham bitta qadam. */
+    private val undoStack = ArrayDeque<Pair<Char, Int>>()
     val editCount: Int get() = highlights.size + strokes.size
 
     var selection by mutableStateOf<Selection?>(null)
@@ -111,6 +112,7 @@ class PdfController(app: Application) : AndroidViewModel(app) {
         private set
 
     private var anchor: IntRange? = null
+    private var anchorPage = -1
     private var selJob: Job? = null
     private var searchJob: Job? = null
     private val linkCache = HashMap<Int, List<LinkHit>>()
@@ -269,6 +271,9 @@ class PdfController(app: Application) : AndroidViewModel(app) {
         return bmp
     }
 
+    /** Allaqaçon yuklangan havolalar (yuklanmagan sahifa uçun böş). */
+    fun cachedLinks(page: Int): List<LinkHit> = linkCache[page].orEmpty()
+
     suspend fun links(page: Int): List<LinkHit> {
         linkCache[page]?.let { return it }
         val l = try {
@@ -356,41 +361,86 @@ class PdfController(app: Application) : AndroidViewModel(app) {
                 if (img != null) crop = CropSel(page, img.rect, img.pxWidth)
             } else {
                 anchor = r
-                selection = withContext(ed) { engine.select(page, r.first, r.last) }
+                anchorPage = page
+                selection = Selection(page, r.first, page, r.last)
             }
         }
     }
 
+    /** Sürişda: barmoq [page] sahifaning (u, v) nuqtasida. Sahifa boşlanç so'zdan oldin yoki keyin bölişi mümkin. */
     fun extendSelect(page: Int, u: Float, v: Float) {
         val a = anchor ?: return
+        val ap = anchorPage
         selJob?.cancel()
         selJob = viewModelScope.launch {
-            val sel = try {
-                withContext(ed) {
-                    val i = engine.charAt(page, u, v)
-                    when {
-                        i < 0 -> null
-                        i < a.first -> engine.select(page, i, a.last)
-                        i > a.last -> engine.select(page, a.first, i)
-                        else -> engine.select(page, a.first, a.last)
-                    }
-                }
+            val i = try {
+                withContext(ed) { engine.charAtOrEdge(page, u, v) }
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Throwable) {
-                null
+                -1
             }
-            if (sel != null) selection = sel
+            if (i >= 0) {
+                selection = when {
+                    page < ap || (page == ap && i < a.first) -> Selection(page, i, ap, a.last)
+                    page > ap || i > a.last -> Selection(ap, a.first, page, i)
+                    else -> Selection(ap, a.first, ap, a.last)
+                }
+            }
         }
+    }
+
+    private fun rangeOnPage(s: Selection, page: Int, n: Int): Pair<Int, Int> {
+        val from = (if (page == s.startPage) s.startIdx else 0).coerceIn(0, n - 1)
+        val to = (if (page == s.endPage) s.endIdx else n - 1).coerceIn(0, n - 1)
+        return Pair(from, to)
+    }
+
+    private suspend fun rectsFor(s: Selection, page: Int): List<NRect> {
+        if (page !in s.pages) return emptyList()
+        return try {
+            withContext(ed) {
+                val n = engine.charCount(page)
+                if (n <= 0) emptyList() else {
+                    val (from, to) = rangeOnPage(s, page, n)
+                    engine.rects(page, from, to)
+                }
+            }
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Throwable) {
+            emptyList()
+        }
+    }
+
+    /** Joriy tanlanmaning [page] sahifadagi to'rtburçaklari (sahifa körinişi çizadi). */
+    suspend fun selectionRects(page: Int): List<NRect> {
+        val s = selection ?: return emptyList()
+        return rectsFor(s, page)
+    }
+
+    /** Sahifalardagi matn "\n" bilan ulanadi. Sahifa raqami va sarlavhalar tegilmaydi: nimaki PDF'da bölsa, şu qoladi. */
+    private suspend fun selectionText(s: Selection): String = withContext(ed) {
+        val sb = StringBuilder()
+        for (p in s.pages) {
+            val n = engine.charCount(p)
+            if (n <= 0) continue
+            val (from, to) = rangeOnPage(s, p, n)
+            if (sb.isNotEmpty()) sb.append('\n')
+            sb.append(engine.textRange(p, from, to))
+        }
+        sb.toString()
     }
 
     fun selectAllOnPage() {
         val s = selection ?: return
+        val page = s.startPage
         viewModelScope.launch {
-            val n = withContext(ed) { engine.charCount(s.page) }
+            val n = withContext(ed) { engine.charCount(page) }
             if (n > 0) {
                 anchor = 0..(n - 1)
-                selection = withContext(ed) { engine.select(s.page, 0, n - 1) }
+                anchorPage = page
+                selection = Selection(page, 0, page, n - 1)
             }
         }
     }
@@ -404,42 +454,71 @@ class PdfController(app: Application) : AndroidViewModel(app) {
 
     fun copySelection() {
         val s = selection ?: return
-        val cm = ctx.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
-        cm.setPrimaryClip(ClipData.newPlainText("PDF", s.text))
-        message = "Matn nusxalandi"
-        clearSelection()
+        viewModelScope.launch {
+            try {
+                val text = selectionText(s)
+                val cm = ctx.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
+                cm.setPrimaryClip(ClipData.newPlainText("PDF", text))
+                message = "Matn nusxalandi (${text.length} belgi)"
+                clearSelection()
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Throwable) {
+                message = "Matn juda katta, nusxalab bölmadi"
+            }
+        }
     }
 
     fun shareSelection() {
         val s = selection ?: return
-        val i = Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, s.text)
-        ctx.startActivity(
-            Intent.createChooser(i, "Ulaş").addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
-        )
+        viewModelScope.launch {
+            try {
+                val text = selectionText(s)
+                val i = Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, text)
+                ctx.startActivity(Intent.createChooser(i, "Ulaş").addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Throwable) {
+                message = "Matn juda katta, ulaşib bölmadi"
+            }
+        }
     }
 
     // ================================================================ tahrir
 
     fun highlightSelection() {
         val s = selection ?: return
-        if (s.rects.isEmpty()) return
-        highlights += Highlight(s.page, s.rects, 0xFFFFEB3B.toInt())
-        undoStack.addLast('H')
-        dirty = true
-        clearSelection()
+        viewModelScope.launch {
+            var added = 0
+            for (p in s.pages) {
+                val rs = rectsFor(s, p)
+                if (rs.isNotEmpty()) {
+                    highlights += Highlight(p, rs, 0xFFFFEB3B.toInt())
+                    added++
+                }
+            }
+            // bir tanlanma = bitta "ortga" qadami (hatto bir necha sahifada bölsa ham)
+            if (added > 0) {
+                undoStack.addLast('H' to added)
+                dirty = true
+            }
+            clearSelection()
+        }
     }
 
     fun addStroke(s: Stroke) {
         strokes += s
-        undoStack.addLast('S')
+        undoStack.addLast('S' to 1)
         dirty = true
     }
 
     fun undo() {
-        when (undoStack.removeLastOrNull()) {
-            'H' -> highlights.removeLastOrNull()
-            'S' -> strokes.removeLastOrNull()
-            else -> {}
+        val (kind, n) = undoStack.removeLastOrNull() ?: return
+        repeat(n) {
+            when (kind) {
+                'H' -> highlights.removeLastOrNull()
+                'S' -> strokes.removeLastOrNull()
+            }
         }
     }
 

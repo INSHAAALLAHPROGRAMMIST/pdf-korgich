@@ -6,7 +6,6 @@ import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
-import androidx.compose.foundation.gestures.awaitLongPressOrCancellation
 import androidx.compose.foundation.gestures.drag
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.aspectRatio
@@ -66,7 +65,7 @@ private val HIGHLIGHT_COLOR = Color(0x66FFEB3B)
 
 private fun rectOf(a: NPt, b: NPt) = NRect(min(a.x, b.x), min(a.y, b.y), max(a.x, b.x), max(a.y, b.y))
 
-private fun linkHit(links: List<LinkHit>, u: Float, v: Float): LinkHit? =
+internal fun linkHit(links: List<LinkHit>, u: Float, v: Float): LinkHit? =
     links.firstOrNull { u in (it.rect.l - 0.01f)..(it.rect.r + 0.01f) && v in (it.rect.t - 0.006f)..(it.rect.b + 0.006f) }
 
 @Composable
@@ -88,7 +87,9 @@ fun PageView(c: PdfController, index: Int, width: Dp) {
         }
     }
     val image = remember(bmp) { bmp?.asImageBitmap() }
-    val links by produceState(emptyList<LinkHit>(), index, c.revision) { value = c.links(index) }
+    // havolalarni oldindan yuklaş: bosiş umumiy qatlamda keşdan o'qiladi (c.cachedLinks)
+    LaunchedEffect(index, c.revision) { c.links(index) }
+    val selRects by produceState(emptyList<NRect>(), index, c.selection) { value = c.selectionRects(index) }
 
     val live = remember { mutableStateListOf<NPt>() }
     var cropDrag by remember { mutableStateOf<NRect?>(null) }
@@ -98,32 +99,14 @@ fun PageView(c: PdfController, index: Int, width: Dp) {
             .fillMaxWidth()
             .aspectRatio(aspect)
             .background(Color.White)
-            .pointerInput(index, c.tool, links) {
+            .pointerInput(index, c.tool) {
                 val w = this.size.width.toFloat().coerceAtLeast(1f)
                 val h = this.size.height.toFloat().coerceAtLeast(1f)
                 fun pt(o: Offset) = NPt((o.x / w).coerceIn(0f, 1f), (o.y / h).coerceIn(0f, 1f))
                 when (c.tool) {
-                    Tool.Select -> awaitEachGesture {
-                        val down = awaitFirstDown(requireUnconsumed = false)
-                        val lp = awaitLongPressOrCancellation(down.id)
-                        if (lp == null) {
-                            // barmoq ko'tarildi, surilmadi: oddiy bosiş
-                            val ch = currentEvent.changes.firstOrNull { it.id == down.id }
-                            if (ch != null && !ch.pressed && !ch.isConsumed) {
-                                val p = pt(down.position)
-                                val hit = linkHit(links, p.x, p.y)
-                                if (hit != null) c.openLink(hit) else c.clearSelection()
-                            }
-                        } else {
-                            val p = pt(lp.position)
-                            c.startSelect(index, p.x, p.y)
-                            drag(lp.id) { ch ->
-                                val q = pt(ch.position)
-                                c.extendSelect(index, q.x, q.y)
-                                ch.consume()
-                            }
-                        }
-                    }
+                    // Oqiş rejimida (matn tanlaş, havola bosiş) hamma harakatlarni sahifalar üstidagi umumiy
+                    // qatlam qabul qiladi (PdfScreen.selectGestures): tanlanma sahifalar aro bölişi uçun.
+                    Tool.Select -> Unit
 
                     Tool.Pen -> awaitEachGesture {
                         val down = awaitFirstDown(requireUnconsumed = false)
@@ -178,7 +161,7 @@ fun PageView(c: PdfController, index: Int, width: Dp) {
             // saqlanmagan belgilar
             for (hl in c.highlights) if (hl.page == index) rects(hl.rects, HIGHLIGHT_COLOR)
             // tanlangan matn
-            c.selection?.takeIf { it.page == index }?.let { rects(it.rects, SELECTION_COLOR) }
+            rects(selRects, SELECTION_COLOR)
             // çizmalar
             for (s in c.strokes) if (s.page == index) drawStroke(s.points, Color(s.color), s.width * w)
             if (live.isNotEmpty()) drawStroke(live.toList(), Color(c.penColor), 0.004f * w)

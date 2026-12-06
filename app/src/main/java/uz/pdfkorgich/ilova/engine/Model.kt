@@ -16,7 +16,13 @@ data class PageSize(val w: Float, val h: Float)
 
 data class LinkHit(val rect: NRect, val uri: String?, val page: Int?)
 
-data class Selection(val page: Int, val start: Int, val end: Int, val text: String, val rects: List<NRect>)
+/**
+ * Tanlangan matn: ([startPage], [startIdx]) dan ([endPage], [endIdx]) gaçha, ikkalasi ham kiritilgan.
+ * Matn va to'rtburçaklar saqlanmaydi: ular kerak bölganda hisoblanadi (ko'p sahifali tanlanma yengil qoladi).
+ */
+data class Selection(val startPage: Int, val startIdx: Int, val endPage: Int, val endIdx: Int) {
+    val pages: IntRange get() = startPage..endPage
+}
 
 data class Highlight(val page: Int, val rects: List<NRect>, val color: Int)
 

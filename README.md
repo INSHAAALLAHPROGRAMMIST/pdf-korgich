@@ -8,13 +8,13 @@ Kiçik Android ilova: PDF oçadi, matn va rasmni nusxalaydi, havolalarni oçadi,
 - Matn: uzoq bosib so'z tanlaş, sürib kengaytiriş; Nusxa, Hammasi, Ulaş.
 - Rasm: rasm ustida uzoq bosilsa, şu rasm tanlanadi (sahifa mazmunidagi rasmlarning joyi PdfBox bilan topiladi, Sumatra'dagi «Copy Image» kabi) va asl piksel o'lçamida PNG sifatida nusxalanadi yoki ulaşiladi. Çizma va jadval uçun «Rasm» vositasida soha qö'lda tanlanadi.
 - Havolalar: sayt havolalari brauzerda oçiladi (faqat http, https, mailto, tel); hujjat ichidagi havolalar sahifaga ötadi.
-- Qidiriş, mundarija, sahifaga öt, qaranğı rejim.
+- Qidiriş (o' va g' dagi apostrof turlari — ' ʻ ʼ ‘ ’ — farqlanmaydi), mundarija, sahifaga öt, qaranğı rejim.
 - Tahrir: matnni belgilaş (haqiqiy PDF annotatsiyasi), qalam bilan çizma, sahifani aylantiriş va öçiriş. Asl fayl özgarmaydi: «Saqlaş» yangi nusxa yozadi.
 
 ## Çegaralar
 
 - Mavjud matn va rasmni PDF ichida özgartirib bölmaydi (PDF'da matn qatorlari emas, joylaştirilgan harflar bor).
-- Matn tanlaş bitta sahifa ichida.
+- Matn tanlaş sahifalar aro davom etadi (sürişda ekran özi aylanadi). Sahifa raqami, sarlavha va boşqa yön matnlar ham nusxaga tuşadi: ular olib taşlanmaydi.
 - Skanerlangan (rasmli) PDF'da matn bölmasa, matn tanlaş işlamaydi; rasmni uzoq bosib tanlaş yoki «Rasm» vositasi işlaydi.
 - Rasm nusxasi «sahifada körinişi» bölib çiziladi (qirqilgan rasm qirqilgan holda), asl oqim (stream) ko'çirilmaydi. Qatorli (inline) rasmlar va rasm üstidagi matn bölsa, matn ustuvor.
 - Çizmalar sahifa mazmuniga qöşiladi: saqlangandan keyin öçirib bölmaydi.

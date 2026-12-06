@@ -157,16 +157,38 @@ class PdfEngine(context: Context) {
 
     fun charCount(index: Int): Int = withText(index) { _, tp -> tp.textPageCountChars() }
 
-    /** [a]..[b] (har qanday tartibda) belgilar oralig'idagi matn va uning to'rtburçaklari. */
-    fun select(index: Int, a: Int, b: Int): Selection = withText(index) { p, tp ->
+    /**
+     * (u, v) nuqtadagi belgi indeksi. Matn yöq bölsa, sahifaning eng yuqori yoki eng past çetida (7%)
+     * bölganda sahifaning boşi/oxiri qaytariladi: sahifalar aro sürişda sarlavha va raqam joyidan
+     * ötganda tanlanma uzilmasligi uçun. Boşqa bö'ş joyda -1.
+     */
+    fun charAtOrEdge(index: Int, u: Float, v: Float): Int {
+        val i = charAt(index, u, v)
+        if (i >= 0) return i
+        val n = charCount(index)
+        if (n <= 0) return -1
+        return when {
+            v < 0.07f -> 0
+            v > 0.93f -> n - 1
+            else -> -1
+        }
+    }
+
+    /** [a]..[b] (har qanday tartibda) belgilar oralig'idagi to'rtburçaklar. */
+    fun rects(index: Int, a: Int, b: Int): List<NRect> = withText(index) { p, tp ->
         val start = min(a, b)
         val count = abs(b - a) + 1
-        val text = (tp.textPageGetText(start, count) ?: "")
+        val n = tp.textPageCountRects(start, count)
+        (0 until n).mapNotNull { i -> tp.textPageGetRect(i)?.let { norm(index, p, it) } }
+    }
+
+    /** [a]..[b] (har qanday tartibda) belgilar oralig'idagi matn. */
+    fun textRange(index: Int, a: Int, b: Int): String = withText(index) { _, tp ->
+        val start = min(a, b)
+        val count = abs(b - a) + 1
+        (tp.textPageGetText(start, count) ?: "")
             .trimEnd('\u0000')
             .replace("\r\n", "\n")
-        val n = tp.textPageCountRects(start, count)
-        val rects = (0 until n).mapNotNull { i -> tp.textPageGetRect(i)?.let { norm(index, p, it) } }
-        Selection(index, start, start + count - 1, text, rects)
     }
 
     fun pageText(index: Int): String = withText(index) { _, tp ->
@@ -214,19 +236,38 @@ class PdfEngine(context: Context) {
 
     fun search(query: String, limit: Int = 1000, active: () -> Boolean): List<SearchHit> {
         if (query.isBlank()) return emptyList()
+        val q = normalizeApostrophes(query)
         val hits = mutableListOf<SearchHit>()
         for (p in 0 until pageCount) {
             if (!active() || hits.size >= limit) break
-            val text = runCatching { pageText(p) }.getOrDefault("")
+            // belgi-ma-belgi almaştiriladi, şuning uçun indekslar pdfium belgilari bilan mos qoladi
+            val text = normalizeApostrophes(runCatching { pageText(p) }.getOrDefault(""))
             var from = 0
             while (hits.size < limit) {
-                val i = text.indexOf(query, from, ignoreCase = true)
+                val i = text.indexOf(q, from, ignoreCase = true)
                 if (i < 0) break
-                val rects = runCatching { select(p, i, i + query.length - 1).rects }.getOrDefault(emptyList())
-                hits += SearchHit(p, i, query.length, rects)
-                from = i + max(1, query.length)
+                val rects = runCatching { rects(p, i, i + q.length - 1) }.getOrDefault(emptyList())
+                hits += SearchHit(p, i, q.length, rects)
+                from = i + max(1, q.length)
             }
         }
         return hits
     }
+}
+
+/**
+ * O'zbek lotinida o' va g' dagi belgilar PDF'larda turlicha yoziladi: ' ʻ ʼ ‘ ’ ´ `. Qidiriş uçun hammasini
+ * oddiy apostrofga keltiradi. Uzunlik özgarmaydi (har belgi bitta belgiga almaşadi).
+ */
+fun normalizeApostrophes(s: String): String {
+    val sb = StringBuilder(s.length)
+    for (ch in s) {
+        sb.append(
+            when (ch) {
+                'ʻ', 'ʼ', 'ʹ', '‘', '’', '‛', '´', '`', 'ˈ' -> '\''
+                else -> ch
+            },
+        )
+    }
+    return sb.toString()
 }

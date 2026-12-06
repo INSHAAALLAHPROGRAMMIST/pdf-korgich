@@ -17,7 +17,6 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
@@ -77,16 +76,20 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.withTimeoutOrNull
 import uz.pdfkorgich.ilova.PdfController
 import uz.pdfkorgich.ilova.engine.Tool
 import kotlin.math.roundToInt
@@ -365,9 +368,13 @@ private fun ToolBar(c: PdfController, onSave: () -> Unit) {
 
 @Composable
 private fun DocumentView(c: PdfController, listState: LazyListState) {
+    val density = LocalDensity.current
     val hState = rememberScrollState()
     var viewportPx by remember { mutableIntStateOf(0) }
+    var viewportH by remember { mutableIntStateOf(0) }
     var prevZoom by remember { mutableFloatStateOf(1f) }
+    // matn tanlaş sürişi davomida barmoqning körinma maydoni (viewport) içidagi joyi
+    var dragPos by remember { mutableStateOf<Offset?>(null) }
 
     // masştab özgarganda markaz joyida qolsin
     LaunchedEffect(Unit) {
@@ -392,13 +399,52 @@ private fun DocumentView(c: PdfController, listState: LazyListState) {
         Modifier
             .fillMaxSize()
             .background(MaterialTheme.colorScheme.surfaceVariant)
-            .onSizeChanged { viewportPx = it.width }
+            .onSizeChanged {
+                viewportPx = it.width
+                viewportH = it.height
+            }
             .pinchZoom(c),
     ) {
         val contentW = maxWidth * c.zoom
+        // Viewport koordinatasidagi nuqtadan (sahifa, u, v) ni topadi. Sahifa çegaralari LazyColumn'ning
+        // körinib turgan elementlaridan olinadi; element = sahifa + 3 dp dan yuqori/past bo'şliq.
+        val resolve: (Offset) -> Triple<Int, Float, Float>? = resolve@{ p ->
+            val items = listState.layoutInfo.visibleItemsInfo
+            if (items.isEmpty()) return@resolve null
+            val gap = with(density) { 3.dp.toPx() }
+            val item = items.firstOrNull { p.y >= it.offset && p.y < it.offset + it.size }
+                ?: if (p.y < items.first().offset) items.first() else items.last()
+            val pageH = (item.size - 2 * gap).coerceAtLeast(1f)
+            val v = ((p.y - item.offset - gap) / pageH).coerceIn(0f, 1f)
+            val pageLeft = with(density) { 6.dp.toPx() } - hState.value
+            val pageW = with(density) { (contentW - 12.dp).toPx() }.coerceAtLeast(1f)
+            val u = ((p.x - pageLeft) / pageW).coerceIn(0f, 1f)
+            Triple(item.index, u, v)
+        }
+        // Tanlaş davomida barmoq yuqori/past çetga yaqin bölsa, ekran özi aylanadi va tanlanma kengayadi.
+        LaunchedEffect(dragPos != null) {
+            while (dragPos != null) {
+                val p = dragPos
+                if (p != null && viewportH > 0) {
+                    val edge = with(density) { 72.dp.toPx() }
+                    val h = viewportH.toFloat()
+                    val speed = when {
+                        p.y < edge -> -((edge - p.y) / edge).coerceAtMost(1.5f) * 40f
+                        p.y > h - edge -> ((p.y - (h - edge)) / edge).coerceAtMost(1.5f) * 40f
+                        else -> 0f
+                    }
+                    if (speed != 0f) {
+                        listState.scrollBy(speed)
+                        resolve(p)?.let { c.extendSelect(it.first, it.second, it.third) }
+                    }
+                }
+                delay(24)
+            }
+        }
         Box(
             Modifier
                 .fillMaxSize()
+                .selectGestures(c, resolve) { dragPos = it }
                 .horizontalScroll(hState),
         ) {
             LazyColumn(
@@ -406,7 +452,6 @@ private fun DocumentView(c: PdfController, listState: LazyListState) {
                 modifier = Modifier
                     .width(contentW)
                     .fillMaxHeight(),
-                contentPadding = PaddingValues(vertical = 4.dp),
             ) {
                 items(count = c.pageCount, key = { it }) { i ->
                     Box(
@@ -418,6 +463,71 @@ private fun DocumentView(c: PdfController, listState: LazyListState) {
                     }
                 }
             }
+        }
+    }
+}
+
+/**
+ * Oqiş rejimida hamma bir barmoqli harakatlar şu yerda: qisqa bosiş — havola oçadi (yoki tanlanmani bekor qiladi),
+ * uzoq bosiş va sürişda matn tanlanadi. Sahifalar ustida emas, umumiy qatlamda bölgani uçun tanlanma
+ * sahifalar aro davom etadi. Oddiy aylantiriş (tez sürişi) hech narsani buzmaydi: barmoq surilsa, bu yerda bekor bölib,
+ * hodisalar özgarmay pastga ötadi.
+ */
+private fun Modifier.selectGestures(
+    c: PdfController,
+    resolve: (Offset) -> Triple<Int, Float, Float>?,
+    onDrag: (Offset?) -> Unit,
+): Modifier = pointerInput(c.tool) {
+    if (c.tool != Tool.Select) return@pointerInput
+    awaitEachGesture {
+        val down = awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
+        var last = down.position
+        var tapped = false
+        var cancelled = false
+        val timedOut = withTimeoutOrNull(viewConfiguration.longPressTimeoutMillis) {
+            while (true) {
+                val ev = awaitPointerEvent(PointerEventPass.Initial)
+                val ch = ev.changes.firstOrNull { it.id == down.id }
+                if (ch == null || ev.changes.count { it.pressed } > 1 || ev.changes.any { it.isConsumed }) {
+                    cancelled = true
+                    return@withTimeoutOrNull
+                }
+                last = ch.position
+                if (!ch.pressed) {
+                    tapped = true
+                    return@withTimeoutOrNull
+                }
+                if ((ch.position - down.position).getDistance() > viewConfiguration.touchSlop) {
+                    cancelled = true
+                    return@withTimeoutOrNull
+                }
+            }
+        } == null
+        if (cancelled) return@awaitEachGesture
+        if (tapped) {
+            val hit = resolve(last)
+            if (hit != null) {
+                val link = linkHit(c.cachedLinks(hit.first), hit.second, hit.third)
+                if (link != null) c.openLink(link) else c.clearSelection()
+            }
+            return@awaitEachGesture
+        }
+        if (!timedOut) return@awaitEachGesture
+        // uzoq bosiş: tanlaş boşlandi
+        val start = resolve(last) ?: return@awaitEachGesture
+        try {
+            c.startSelect(start.first, start.second, start.third)
+            onDrag(last)
+            while (true) {
+                val ev = awaitPointerEvent(PointerEventPass.Initial)
+                val ch = ev.changes.firstOrNull { it.id == down.id } ?: break
+                ev.changes.forEach { it.consume() }
+                if (!ch.pressed) break
+                onDrag(ch.position)
+                resolve(ch.position)?.let { c.extendSelect(it.first, it.second, it.third) }
+            }
+        } finally {
+            onDrag(null)
         }
     }
 }
