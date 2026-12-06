@@ -48,31 +48,22 @@ object OcrLayer {
         val dispW = Geometry.displayedWidth(box)
         val dispH = if (((box.rotation % 360) + 360) % 360 % 180 == 90) box.width else box.height
 
-        // so'zlar satrlarga bölinadi (OCR özi "satr oxiri" belgisini beradi)
-        val lines = ArrayList<List<OcrWord>>()
-        var cur = ArrayList<OcrWord>()
-        for (w in words) {
-            cur.add(w)
-            if (w.endOfLine) {
-                lines.add(cur)
-                cur = ArrayList()
-            }
-        }
-        if (cur.isNotEmpty()) lines.add(cur)
+        val lines = splitLines(words)
 
         PDPageContentStream(doc, page, PDPageContentStream.AppendMode.APPEND, true, true).use { cs ->
             cs.beginText()
             cs.setRenderingMode(RenderingMode.NEITHER)
             for (line in lines) {
-                // bir satrdagi hamma so'z bir xil balandlik va asos çizig'ida: tanlanma tekis çiqadi
-                val top = median(line.map { it.rect.t })
-                val bottom = median(line.map { it.rect.b })
-                val lineH = bottom - top
+                // shrift o'lçami satrdagi so'zlar balandligining medianasidan: tanlanma tekis çiqadi
+                val lineH = median(line.map { it.rect.b - it.rect.t })
                 if (lineH * dispH < 1f) continue
                 val sizePt = (lineH * dispH * 0.75f).coerceAtLeast(1f)
-                val baseV = bottom - 0.22f * lineH
                 cs.setFont(font, sizePt)
-                for (w in line) {
+                for ((k, w) in line.withIndex()) {
+                    // asos çizig'i: yaqin so'zlarning (±3) pastki çeti medianasi. Qiyşiq suratda satr bir çetdan
+                    // ikkinçisiga siljiydi, şuning uçun butun satr medianasi emas, mahalliy median olinadi.
+                    val near = line.subList(maxOf(0, k - 3), minOf(line.size, k + 4))
+                    val baseV = median(near.map { it.rect.b }) - 0.22f * lineH
                     val clean = sanitize(font, w.text, cache)
                     if (clean.isEmpty()) continue
                     val natural = font.getStringWidth(clean) / 1000f * sizePt
@@ -95,6 +86,31 @@ object OcrLayer {
     }
 
     private fun median(xs: List<Float>): Float = xs.sorted()[xs.size / 2]
+
+    /**
+     * So'zlarni satrlarga ajratadi: so'z oldingisidan vertikal ravishda yarim balandlikdan ko'proq siljisa (yoki OCR
+     * satr oxirini bildirsa) yangi satr boşlanadi. OCR'ning özi satrlarni ba'zan xato birlashtiradi (keyingi satrning
+     * birinçi so'zi oldingisiga qö'şilib qoladi): geometriya bo'yiça ajratsak, har so'z özining haqiqiy qatorida çiqadi.
+     */
+    internal fun splitLines(words: List<OcrWord>): List<List<OcrWord>> {
+        val lines = ArrayList<List<OcrWord>>()
+        var cur = ArrayList<OcrWord>()
+        for (w in words) {
+            if (cur.isNotEmpty()) {
+                val p = cur.last()
+                val ph = p.rect.b - p.rect.t
+                val wh = w.rect.b - w.rect.t
+                val dcy = kotlin.math.abs((w.rect.t + w.rect.b) / 2f - (p.rect.t + p.rect.b) / 2f)
+                if (p.endOfLine || dcy > 0.5f * maxOf(ph, wh)) {
+                    lines.add(cur)
+                    cur = ArrayList()
+                }
+            }
+            cur.add(w)
+        }
+        if (cur.isNotEmpty()) lines.add(cur)
+        return lines
+    }
 
     private fun unit(x: Float, y: Float): Pair<Float, Float> {
         val len = sqrt(x * x + y * y)

@@ -164,6 +164,35 @@ class OcrLayerTest {
     }
 
     @Test
+    fun wordMisgroupedIntoPreviousLineStaysOnItsOwnLine() {
+        // OCR "C:" ni oldingi satrga qö'shib bergan (endOfLine yöq), lekin u haqiqatda keyingi satrda
+        val words = listOf(
+            OcrWord("aaa", NRect(0.10f, 0.10f, 0.20f, 0.13f), false),
+            OcrWord("bbb", NRect(0.25f, 0.10f, 0.35f, 0.13f), false),
+            OcrWord("C:", NRect(0.10f, 0.16f, 0.14f, 0.19f), false),
+            OcrWord("ccc", NRect(0.17f, 0.16f, 0.27f, 0.19f), true),
+        )
+        val (text, _) = extract(layer(blank(), words))
+        val lines = text.replace("", "").split("
+").map { it.trim() }.filter { it.isNotEmpty() }
+        assertEquals(text, listOf("aaa bbb", "C: ccc"), lines)
+    }
+
+    @Test
+    fun tiltedLineStaysOneLine() {
+        // satr 1,5% qiyşiq: o'ng çetda 0.02 pastroq (yarim balandlikdan kam)
+        val words = (0 until 6).map { k ->
+            val l = 0.10f + k * 0.12f
+            val top = 0.10f + k * 0.0035f
+            OcrWord("w$k", NRect(l, top, l + 0.10f, top + 0.03f), false)
+        }
+        val (text, _) = extract(layer(blank(), words))
+        val lines = text.replace("", "").split("
+").map { it.trim() }.filter { it.isNotEmpty() }
+        assertEquals(text, 1, lines.size)
+    }
+
+    @Test
     fun emptyWordsLeavePageUntouched() {
         val src = blank()
         val dst = tmp.newFile("dst.pdf")
