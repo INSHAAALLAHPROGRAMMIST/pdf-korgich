@@ -4,6 +4,11 @@
 
 - **Uç APK:** arm64-v8a, armeabi-v7a va universal. Faqat özingizning telefoningiz uçun APK ~9–13 MB kiçik bölişi kerak (taxmin, ölçanmagan).
 - **R8 (kod kiçraytiriş)** va PdfBox ichidagi keraksiz BouncyCastle jadvallarini olib taşlaş. Ishlatilmagan kod olib taşlanadi; PDF oçiş, parolli fayl, OCR va saqlaş telefonda sinalmaguncha tasdiqlanmagan.
+- **«Orqaga» va «Yopiş» bir xil işlaydi.** Saqlanmagan özgarişlar bölsa, ikkalasi ham «Saqlaş / Bekor / Saqlamay yop» deb so'raydi. «Saqlaş» bosilsa, nusxa saqlanib, hujjat yopiladi (oldin oçiq qolardi).
+- **«Toza nusxa»ni töxtatiş mumkin** («Töxtat» tugmasi OCR'dagidek). Tayyor bölgan sahifalar saqlanadi.
+- **Parol:** yozilganda yashirin (tugma bilan körsatiladi); noto'ğri parolda dialog yopilmaydi, parol saqlanadi va xato körsatiladi.
+- **Ekran aylanganda** dialoglar, qidiriş matni, OCR tanlovi va parol yöqolmaydi.
+- **Kiçraytiriş:** masştab 25% gaça (oldin 100% dan kam bölmasdi), sahifalar o'rtada turadi; yangi «Butun sahifa (ekranga siğdir)» menyu bandi gorizontal telefonda ham butun sahifani körsatadi.
 - `versionCode` sxemasi özgardi (yiğiş raqami × 10 + ABI): o'rnatilgan eski versiya ustiga yangilanişi kerak, telefonda tasdiqlanmagan. Boşqa ABI'ga (masalan, universal → arm64) almaştirişda Android «eski versiya» deyişi mumkin: o'çirib qayta o'rnating.
 
 ## v0.2.37 (pre-release, 2026-12-07)

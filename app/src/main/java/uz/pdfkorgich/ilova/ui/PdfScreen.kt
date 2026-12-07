@@ -72,6 +72,8 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.saveable.Saver
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.runtime.withFrameNanos
@@ -89,6 +91,8 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.input.PasswordVisualTransformation
+import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.delay
@@ -123,12 +127,13 @@ fun PdfApp(c: PdfController, onOpen: () -> Unit, onSaveAs: (String) -> Unit) {
     val snack = remember { SnackbarHostState() }
     val listState = rememberLazyListState()
 
-    var showGoto by remember { mutableStateOf(false) }
-    var showToc by remember { mutableStateOf(false) }
-    var showExit by remember { mutableStateOf(false) }
-    var showDelete by remember { mutableStateOf(false) }
-    var showOcr by remember { mutableStateOf(false) }
-    var showClean by remember { mutableStateOf(false) }
+    // Ekran aylanganda dialoglar va yozilgan matn yöqolmasin: rememberSaveable
+    var showGoto by rememberSaveable { mutableStateOf(false) }
+    var showToc by rememberSaveable { mutableStateOf(false) }
+    var showExit by rememberSaveable { mutableStateOf(false) }
+    var showDelete by rememberSaveable { mutableStateOf(false) }
+    var showOcr by rememberSaveable { mutableStateOf(false) }
+    var showClean by rememberSaveable { mutableStateOf(false) }
 
     LaunchedEffect(c.message) {
         c.message?.let {
@@ -137,17 +142,31 @@ fun PdfApp(c: PdfController, onOpen: () -> Unit, onSaveAs: (String) -> Unit) {
         }
     }
 
+    // Saqlaşning bitta joyi: [thenClose] bölsa, saqlangach hujjat yopiladi (çiqişda «Saqlaş» tanlanganda)
+    val save: (Boolean) -> Unit = { thenClose ->
+        c.closeAfterSave = thenClose
+        onSaveAs(c.suggestedSaveName())
+    }
+
+    // Hujjatni yopişning bitta yö'li (orqaga tugmasi ham, menyudagi «Yopiş» ham): OCR/tozalaş ketayotganda yopib
+    // bölmaydi (fayl yozilayotgan bölishi mumkin); saqlanmagan özgarişlar bölsa, so'raydi.
+    val requestClose: () -> Unit = {
+        when {
+            c.ocrProgress != null || c.cleanProgress != null -> c.message = "Avval «Töxtat»ni bosing"
+            c.busy -> c.message = "Amal ketyapti: tugaguncha kuting"
+            c.dirty -> showExit = true
+            else -> c.closeDocument()
+        }
+    }
+
     // Hujjat oçiq bölsa, «orqaga» ilovadan çiqmaydi: avval tanlanma/qidiriş/vosita yopiladi, keyin hujjat yopilib
-    // oçilganlar röyxatiga qaytiladi (saqlanmagan özgarişlar bölsa, so'raladi). Röyxatda esa «orqaga» ilovadan çiqadi.
+    // oçilganlar röyxatiga qaytiladi. Röyxatda esa «orqaga» ilovadan çiqadi.
     BackHandler(enabled = c.isOpen) {
         when {
             c.selection != null || c.crop != null -> c.clearSelection()
             c.searchOpen -> c.closeSearch()
             c.tool != Tool.Select -> c.tool = Tool.Select
-            // OCR/tozalaş ketayotganda hujjatni yopib bölmaydi (fayl yozilayotgan bölishi mumkin)
-            c.busy -> c.message = "Amal ketyapti: tugaguncha kuting"
-            c.dirty -> showExit = true
-            else -> c.closeDocument()
+            else -> requestClose()
         }
     }
 
@@ -157,7 +176,9 @@ fun PdfApp(c: PdfController, onOpen: () -> Unit, onSaveAs: (String) -> Unit) {
                 c = c,
                 currentPage = { listState.firstVisibleItemIndex },
                 onOpen = onOpen,
-                onSave = { onSaveAs(c.suggestedSaveName()) },
+                onSave = { save(false) },
+                onClose = requestClose,
+                onFit = { c.fitPageRequest = listState.firstVisibleItemIndex },
                 onToc = { showToc = true },
                 onGoto = { showGoto = true },
                 onDelete = { showDelete = true },
@@ -165,7 +186,7 @@ fun PdfApp(c: PdfController, onOpen: () -> Unit, onSaveAs: (String) -> Unit) {
                 onClean = { showClean = true },
             )
         },
-        bottomBar = { if (c.isOpen) ToolBar(c) { onSaveAs(c.suggestedSaveName()) } },
+        bottomBar = { if (c.isOpen) ToolBar(c) { save(false) } },
         snackbarHost = { SnackbarHost(snack) },
     ) { pad ->
         Box(
@@ -185,7 +206,9 @@ fun PdfApp(c: PdfController, onOpen: () -> Unit, onSaveAs: (String) -> Unit) {
         }
     }
 
-    if (c.needPassword) PasswordDialog(onSubmit = c::submitPassword, onCancel = c::cancelPassword)
+    if (c.needPassword) {
+        PasswordDialog(error = c.passwordError, busy = c.busy, onSubmit = c::submitPassword, onCancel = c::cancelPassword)
+    }
 
     if (showGoto) GotoDialog(c.pageCount, listState.firstVisibleItemIndex + 1, { showGoto = false }) {
         c.jumpTo = it - 1
@@ -222,11 +245,11 @@ fun PdfApp(c: PdfController, onOpen: () -> Unit, onSaveAs: (String) -> Unit) {
         AlertDialog(
             onDismissRequest = { showExit = false },
             title = { Text("Saqlanmagan özgarişlar bor") },
-            text = { Text("Yopsangiz, ular yöqoladi.") },
+            text = { Text("Yopsangiz, ular yöqoladi. «Saqlaş»ni bossangiz, nusxa saqlanib, hujjat yopiladi.") },
             confirmButton = {
                 TextButton(onClick = {
                     showExit = false
-                    onSaveAs(c.suggestedSaveName())
+                    save(true)
                 }) { Text("Saqlaş") }
             },
             dismissButton = {
@@ -247,6 +270,8 @@ private fun MainBar(
     currentPage: () -> Int,
     onOpen: () -> Unit,
     onSave: () -> Unit,
+    onClose: () -> Unit,
+    onFit: () -> Unit,
     onToc: () -> Unit,
     onGoto: () -> Unit,
     onDelete: () -> Unit,
@@ -267,7 +292,7 @@ private fun MainBar(
                 DropdownMenuItem(text = { Text("PDF oç") }, onClick = { menu = false; onOpen() })
                 if (c.isOpen) {
                     DropdownMenuItem(text = { Text("Saqlaş (nusxa sifatida)") }, enabled = c.dirty, onClick = { menu = false; onSave() })
-                    DropdownMenuItem(text = { Text("Yopiş (oçilganlar röyxati)") }, onClick = { menu = false; c.closeDocument() })
+                    DropdownMenuItem(text = { Text("Yopiş (oçilganlar röyxati)") }, onClick = { menu = false; onClose() })
                     HorizontalDivider()
                     DropdownMenuItem(text = { Text("Sahifaga öt") }, onClick = { menu = false; onGoto() })
                     DropdownMenuItem(
@@ -292,6 +317,10 @@ private fun MainBar(
                         text = { Text("Masştab 100%") },
                         enabled = c.zoom != 1f,
                         onClick = { menu = false; c.changeZoom(1f) },
+                    )
+                    DropdownMenuItem(
+                        text = { Text("Butun sahifa (ekranga siğdir)") },
+                        onClick = { menu = false; onFit() },
                     )
                     DropdownMenuItem(
                         text = { Text("Taqdimot (ijro etiş)") },
@@ -320,7 +349,7 @@ private fun MainBar(
 
 @Composable
 private fun SearchBar(c: PdfController) {
-    var q by remember { mutableStateOf("") }
+    var q by rememberSaveable { mutableStateOf("") }
     val focus = remember { FocusRequester() }
     val fm = LocalFocusManager.current
     LaunchedEffect(Unit) { focus.requestFocus() }
@@ -454,6 +483,19 @@ private fun DocumentView(c: PdfController, listState: LazyListState) {
             c.jumpTo = null
         }
     }
+    // «Butun sahifa»: masştab şundayki, sahifa körinma maydonga (balandligi bo'yiça) to'liq sig'sin
+    LaunchedEffect(c.fitPageRequest) {
+        val p = c.fitPageRequest ?: return@LaunchedEffect
+        c.fitPageRequest = null
+        val s = c.sizes.getOrNull(p)
+        if (s != null && s.w > 0f && viewportPx > 0 && viewportH > 0) {
+            val sidePad = with(density) { 12.dp.toPx() } // sahifa eni = kontent eni − 12 dp
+            val vertPad = with(density) { 6.dp.toPx() } // element = sahifa + 2 × 3 dp
+            val pageW = (viewportH - vertPad) * s.w / s.h
+            c.changeZoom(((pageW + sidePad) / viewportPx).coerceAtMost(1f))
+        }
+        c.jumpTo = p
+    }
 
     BoxWithConstraints(
         Modifier
@@ -466,6 +508,8 @@ private fun DocumentView(c: PdfController, listState: LazyListState) {
             .pinchZoom(c),
     ) {
         val contentW = maxWidth * c.zoom
+        // masştab 1 dan kiçik bölsa, sahifalar gorizontal bo'yiça o'rtada turadi
+        val leftPad = if (contentW < maxWidth) (maxWidth - contentW) / 2 else 0.dp
         // Viewport koordinatasidagi nuqtadan (sahifa, u, v) ni topadi. Sahifa çegaralari LazyColumn'ning
         // körinib turgan elementlaridan olinadi; element = sahifa + 3 dp dan yuqori/past bo'şliq.
         val resolve: (Offset) -> Triple<Int, Float, Float>? = resolve@{ p ->
@@ -476,7 +520,7 @@ private fun DocumentView(c: PdfController, listState: LazyListState) {
                 ?: if (p.y < items.first().offset) items.first() else items.last()
             val pageH = (item.size - 2 * gap).coerceAtLeast(1f)
             val v = ((p.y - item.offset - gap) / pageH).coerceIn(0f, 1f)
-            val pageLeft = with(density) { 6.dp.toPx() } - hState.value
+            val pageLeft = with(density) { (leftPad + 6.dp).toPx() } - hState.value
             val pageW = with(density) { (contentW - 12.dp).toPx() }.coerceAtLeast(1f)
             val u = ((p.x - pageLeft) / pageW).coerceIn(0f, 1f)
             Triple(item.index, u, v)
@@ -488,7 +532,7 @@ private fun DocumentView(c: PdfController, listState: LazyListState) {
             val item = listState.layoutInfo.visibleItemsInfo.firstOrNull { it.index == h.page } ?: return@tv null
             val gap = with(density) { 3.dp.toPx() }
             val pageH = (item.size - 2 * gap).coerceAtLeast(1f)
-            val pageLeft = with(density) { 6.dp.toPx() } - hState.value
+            val pageLeft = with(density) { (leftPad + 6.dp).toPx() } - hState.value
             val pageW = with(density) { (contentW - 12.dp).toPx() }.coerceAtLeast(1f)
             Offset(pageLeft + h.u * pageW, item.offset + gap + h.v * pageH)
         }
@@ -551,6 +595,7 @@ private fun DocumentView(c: PdfController, listState: LazyListState) {
             LazyColumn(
                 state = listState,
                 modifier = Modifier
+                    .padding(start = leftPad)
                     .width(contentW)
                     .fillMaxHeight(),
             ) {
@@ -756,17 +801,17 @@ private fun BoxScope.OcrStatus(c: PdfController) {
             Text(
                 if (p != null) "OCR: ${p.first} / ${p.second}" else "Tozalaş: ${q?.first} / ${q?.second}",
                 style = MaterialTheme.typography.labelLarge,
-                modifier = if (p != null) Modifier.padding(start = 12.dp) else Modifier.padding(12.dp),
+                modifier = Modifier.padding(start = 12.dp),
             )
-            if (p != null) TextButton(onClick = { c.stopOcr() }) { Text("To'xtat") }
+            TextButton(onClick = { if (p != null) c.stopOcr() else c.stopClean() }) { Text("Töxtat") }
         }
     }
 }
 
 @Composable
 private fun CleanDialog(c: PdfController, page: Int, onDismiss: () -> Unit) {
-    var mode by remember { mutableStateOf(CleanMode.Gray) }
-    var all by remember { mutableStateOf(false) }
+    var mode by rememberSaveable { mutableStateOf(CleanMode.Gray) }
+    var all by rememberSaveable { mutableStateOf(false) }
     @Composable
     fun option(selected: Boolean, label: String, onClick: () -> Unit) {
         Row(Modifier.fillMaxWidth().clickable { onClick() }, verticalAlignment = Alignment.CenterVertically) {
@@ -803,8 +848,8 @@ private fun CleanDialog(c: PdfController, page: Int, onDismiss: () -> Unit) {
 @Composable
 private fun OcrDialog(c: PdfController, page: Int, onDismiss: () -> Unit) {
     val langs = remember { c.ocrLanguages }
-    var chosen by remember { mutableStateOf(c.savedOcrLangs()) }
-    var all by remember { mutableStateOf(false) }
+    var chosen by rememberSaveable(stateSaver = LangSetSaver) { mutableStateOf(c.savedOcrLangs()) }
+    var all by rememberSaveable { mutableStateOf(false) }
     AlertDialog(
         onDismissRequest = onDismiss,
         title = { Text("Matnni tani (OCR)") },
@@ -951,9 +996,16 @@ private fun RecentTile(c: PdfController, r: Recent) {
 
 // ==================================================================== dialoglar
 
+/** OCR tillari to'plami ekran aylanganda saqlanishi uçun (Set Bundle'ga bevosita tuşmaydi). */
+private val LangSetSaver: Saver<Set<String>, ArrayList<String>> = Saver(
+    save = { ArrayList(it) },
+    restore = { it.toSet() },
+)
+
 @Composable
-private fun PasswordDialog(onSubmit: (String) -> Unit, onCancel: () -> Unit) {
-    var pw by remember { mutableStateOf("") }
+private fun PasswordDialog(error: Boolean, busy: Boolean, onSubmit: (String) -> Unit, onCancel: () -> Unit) {
+    var pw by rememberSaveable { mutableStateOf("") }
+    var shown by rememberSaveable { mutableStateOf(false) }
     AlertDialog(
         onDismissRequest = onCancel,
         title = { Text("Parol kerak") },
@@ -963,17 +1015,22 @@ private fun PasswordDialog(onSubmit: (String) -> Unit, onCancel: () -> Unit) {
                 onValueChange = { pw = it },
                 singleLine = true,
                 label = { Text("Parol") },
-                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
+                isError = error,
+                supportingText = if (error) ({ Text("Parol töğri kelmadi") }) else null,
+                visualTransformation = if (shown) VisualTransformation.None else PasswordVisualTransformation(),
+                trailingIcon = { TextButton(onClick = { shown = !shown }) { Text(if (shown) "Yashir" else "Körsat") } },
+                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password, imeAction = ImeAction.Done),
+                keyboardActions = KeyboardActions(onDone = { if (!busy) onSubmit(pw) }),
             )
         },
-        confirmButton = { TextButton(onClick = { onSubmit(pw) }) { Text("Oç") } },
+        confirmButton = { TextButton(enabled = !busy, onClick = { onSubmit(pw) }) { Text("Oç") } },
         dismissButton = { TextButton(onClick = onCancel) { Text("Bekor") } },
     )
 }
 
 @Composable
 private fun GotoDialog(pageCount: Int, current: Int, onDismiss: () -> Unit, onGo: (Int) -> Unit) {
-    var text by remember { mutableStateOf(current.toString()) }
+    var text by rememberSaveable { mutableStateOf(current.toString()) }
     val n = text.toIntOrNull()
     AlertDialog(
         onDismissRequest = onDismiss,

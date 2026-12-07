@@ -271,13 +271,17 @@ class PdfController(app: Application) : AndroidViewModel(app) {
         sizes = emptyList()
         password = null
         needPassword = false
+        passwordError = false
+        closeAfterSave = false
     }
 
     fun submitPassword(pw: String) {
+        if (busy) return
         viewModelScope.launch {
             busy = true
             try {
-                needPassword = false
+                // dialog oçiq qoladi (yozilgan parol yöqolmasin): tryLoad özi yopadi yoki xato körsatadi
+                passwordError = false
                 tryLoad(pw)
             } finally {
                 busy = false
@@ -287,7 +291,12 @@ class PdfController(app: Application) : AndroidViewModel(app) {
 
     fun cancelPassword() {
         needPassword = false
+        passwordError = false
     }
+
+    /** Oxirgi kiritilgan parol noto'ğri çiqdi: dialogda xato körsatiladi. */
+    var passwordError by mutableStateOf(false)
+        private set
 
     private suspend fun tryLoad(pw: String?) {
         try {
@@ -297,11 +306,17 @@ class PdfController(app: Application) : AndroidViewModel(app) {
         } catch (e: Throwable) {
             if (e is PdfPasswordException || e.message?.contains("password", ignoreCase = true) == true) {
                 needPassword = true
+                // birinçi so'rov (parolsiz) xato emas; parol kiritilib, yana qabul qilinmasa, xato
+                if (pw != null) passwordError = true
             } else {
+                needPassword = false
+                passwordError = false
                 message = "Bu fayl PDF emas yoki buzilgan"
             }
             return
         }
+        needPassword = false
+        passwordError = false
         password = pw
         afterLoad()
         recordRecent()
@@ -381,7 +396,16 @@ class PdfController(app: Application) : AndroidViewModel(app) {
     }
 
     fun changeZoom(z: Float) {
-        zoom = z.coerceIn(1f, 4f)
+        zoom = z.coerceIn(MIN_ZOOM, MAX_ZOOM)
+    }
+
+    /** «Butun sahifa»: hujjat körinişi şu sahifani ekranga to'liq sig'diradi (DocumentView özi hisoblaydi). */
+    var fitPageRequest by mutableStateOf<Int?>(null)
+
+    companion object {
+        /** 1 dan kiçik masştab: gorizontal telefonda va planşetda butun sahifa körinişi uçun. */
+        const val MIN_ZOOM = 0.25f
+        const val MAX_ZOOM = 4f
     }
 
     // ================================================================ havolalar
@@ -719,15 +743,27 @@ class PdfController(app: Application) : AndroidViewModel(app) {
                 }
                 dirty = false
                 message = "Saqlandi"
+                // «Saqlanmagan özgarişlar» dialogida «Saqlaş» bosilgan bölsa, saqlangach hujjat yopiladi
+                if (closeAfterSave) {
+                    closeAfterSave = false
+                    closeDocument(force = true)
+                }
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Throwable) {
+                closeAfterSave = false
                 message = "Saqlab bölmadi: ${e.message ?: ""}".trim()
             } finally {
                 busy = false
             }
         }
     }
+
+    /**
+     * Keyingi saqlaş tugagach hujjat yopilsin (çiqişda «Saqlaş» tanlanganda). Fayl tanlaş oynasi bekor qilinsa,
+     * bayroq qoladi: har saqlaş so'rovi uni özi qaytadan belgilaydi (UI'da bitta joydan).
+     */
+    var closeAfterSave = false
 
     fun suggestedSaveName(): String {
         val base = name.substringBeforeLast('.', name).ifBlank { "hujjat" }
@@ -871,6 +907,13 @@ class PdfController(app: Application) : AndroidViewModel(app) {
 
     // ================================================================ toza nusxa
 
+    @Volatile private var cleanStop = false
+
+    /** Joriy sahifa tayyor bölgach tozalaş to'xtaydi; tayyor sahifalar saqlanadi. */
+    fun stopClean() {
+        cleanStop = true
+    }
+
     /** (tayyor, jami) — «Toza nusxa» ketayotganda; aks holda null. */
     var cleanProgress by mutableStateOf<Pair<Int, Int>?>(null)
         private set
@@ -881,6 +924,7 @@ class PdfController(app: Application) : AndroidViewModel(app) {
      */
     fun startClean(allPages: Boolean, page: Int, mode: CleanMode) {
         if (!isOpen || busy || mode == CleanMode.Off) return
+        cleanStop = false
         viewModelScope.launch {
             busy = true
             val dir = File(ctx.cacheDir, "clean").apply { mkdirs() }
@@ -896,6 +940,7 @@ class PdfController(app: Application) : AndroidViewModel(app) {
                 cleanProgress = 0 to todo.size
                 withContext(Dispatchers.Default) {
                     for ((n, p) in todo.withIndex()) {
+                        if (cleanStop) break
                         val raw = withContext(ed) { renderForClean(p) }
                         val out = PageClean.process(raw, mode) // xato bölsa raw özi qaytadi
                         val f = File(dir, "p$p.png")
@@ -907,9 +952,19 @@ class PdfController(app: Application) : AndroidViewModel(app) {
                     }
                 }
                 cleanProgress = null
+                val stopped = cleanStop
+                if (files.isEmpty()) {
+                    // birinçi sahifa tayyor bölmasdan to'xtatildi: fayl özgarmaydi
+                    message = "Töxtatildi: hiç narsa özgarmadi"
+                    return@launch
+                }
                 transformWork { PageClean.replacePages(work, tmp, password, files, mode) }
                 dirty = true
-                message = "${files.size} sahifa tozalandi. Endi OCR qilsangiz, matn tozalangan rasmdan taniladi"
+                message = if (stopped) {
+                    "Töxtatildi: ${files.size} sahifa tozalandi, qolganlari özgarmadi"
+                } else {
+                    "${files.size} sahifa tozalandi. Endi OCR qilsangiz, matn tozalangan rasmdan taniladi"
+                }
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Throwable) {
