@@ -40,4 +40,6 @@ Qisqaça: kod bepul va ochiq, lekin **qurol va mudofaa sanoatida, insonlar hayot
 Bu kompyuterda JDK/SDK yöq, şuning uçun yiğiş GitHub Actions'da (`.github/workflows/build.yml`):
 push'da testlar, qölda ishga tuşirilganda APK.
 
+Uç APK çiqadi: `arm64-v8a` (2017-yildan keyingi telefonlarning ko'pçiligi), `armeabi-v7a` (eski 32-bitli telefonlar) va ikkalasini qamragan `universal` (qaysini olişni bilmasangiz, şuni oling; eng katta). Release'da R8 yoqilgan (kod kiçraytirilgan, nomlar özgartirilmagan): qoidalari `app/proguard-rules.pro`'da. `versionCode` = yiğiş raqami × 10 + ABI (universal 0, v7a 1, arm64 2).
+
 Kutubxonalar: Pdfium (`io.legere:pdfiumandroid`), PdfBox-Android, Tesseract4Android. OCR til modellari repoda yöq: `scripts/fetch-tessdata.sh` ularni yiğişdan oldin yuklaydi (CI buni özi qiladi; qölda yiğsangiz, o'zingiz işlating).

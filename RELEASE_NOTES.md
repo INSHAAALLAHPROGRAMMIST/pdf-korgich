@@ -1,5 +1,11 @@
 # PDF Körgiç: versiyalar tarixi
 
+## Keyingi versiya (yiğilmagan, sinovni kutmoqda)
+
+- **Uç APK:** arm64-v8a, armeabi-v7a va universal. Faqat özingizning telefoningiz uçun APK ~9–13 MB kiçik bölişi kerak (taxmin, ölçanmagan).
+- **R8 (kod kiçraytiriş)** va PdfBox ichidagi keraksiz BouncyCastle jadvallarini olib taşlaş. Ishlatilmagan kod olib taşlanadi; PDF oçiş, parolli fayl, OCR va saqlaş telefonda sinalmaguncha tasdiqlanmagan.
+- `versionCode` sxemasi özgardi (yiğiş raqami × 10 + ABI): o'rnatilgan eski versiya ustiga yangilanişi kerak, telefonda tasdiqlanmagan. Boşqa ABI'ga (masalan, universal → arm64) almaştirişda Android «eski versiya» deyişi mumkin: o'çirib qayta o'rnating.
+
 ## v0.2.37 (pre-release, 2026-12-07)
 
 Ilova versiyasi yiğiş raqami bilan belgilanadi (`0.2.<yiğiş>`). Quyidagilar v0.1.9'dan keyin qö'şilgan. APK: [release sahifasi](https://github.com/INSHAAALLAHPROGRAMMIST/pdf-korgich/releases/tag/v0.2.37).

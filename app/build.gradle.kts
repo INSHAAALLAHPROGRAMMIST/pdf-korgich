@@ -1,8 +1,13 @@
+import com.android.build.api.variant.FilterConfiguration
+
 plugins {
     id("com.android.application")
     id("org.jetbrains.kotlin.android")
     id("org.jetbrains.kotlin.plugin.compose")
 }
+
+// Yiğiş raqami (CI'da GITHUB_RUN_NUMBER); versiya nomi va kodi şundan olinadi
+val buildRun: Int = System.getenv("GITHUB_RUN_NUMBER")?.toIntOrNull() ?: 1
 
 // Imzo kaliti faqat CI'da (GitHub sirlaridan) beriladi; bölmasa debug kaliti işlatiladi.
 val keystorePath: String? = System.getenv("KEYSTORE_FILE")
@@ -17,11 +22,19 @@ android {
         applicationId = "uz.pdfkorgich.ilova"
         minSdk = 26
         targetSdk = 35
-        val run = System.getenv("GITHUB_RUN_NUMBER")?.toIntOrNull() ?: 1
-        versionCode = run
-        versionName = "0.2.$run"
-        // Telefonlar uçun yetarli; x86 faqat emulyator. APK ~17 MB kichrayadi
-        ndk { abiFilters += listOf("arm64-v8a", "armeabi-v7a") }
+        versionCode = buildRun
+        versionName = "0.2.$buildRun"
+    }
+
+    // Uç APK: arm64-v8a, armeabi-v7a va ikkalasini qamragan universal. (ndk.abiFilters splits bilan birga bölmaydi,
+    // şuning uçun x86 pastda packaging bilan olib taşlanadi: x86 faqat emulyator.)
+    splits {
+        abi {
+            isEnable = true
+            reset()
+            include("arm64-v8a", "armeabi-v7a")
+            isUniversalApk = true
+        }
     }
 
     signingConfigs {
@@ -38,8 +51,11 @@ android {
 
     buildTypes {
         release {
-            // Pdfium (JNI) va PdfBox (reflection) uçun R8 qoidalarini yozmaslik uçun öçirilgan
-            isMinifyEnabled = false
+            // R8: ishlatilmaydigan kodni olib taşlaydi. Pdfium/Tesseract (JNI), PdfBox va BouncyCastle (reflection)
+            // uçun qoidalar proguard-rules.pro'da. Nomlar özgartirilmaydi (xato jurnali ö'qiladigan qoladi).
+            isMinifyEnabled = true
+            isShrinkResources = true
+            proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
             signingConfig = signingConfigs.getByName(if (hasKeystore) "korgich" else "debug")
         }
     }
@@ -59,7 +75,14 @@ android {
 
     packaging {
         resources {
-            excludes += setOf("META-INF/DEPENDENCIES", "META-INF/LICENSE*", "META-INF/NOTICE*", "META-INF/INDEX.LIST")
+            excludes += setOf(
+                "META-INF/DEPENDENCIES", "META-INF/LICENSE*", "META-INF/NOTICE*", "META-INF/INDEX.LIST",
+                // BouncyCastle'ning post-kvant (PQC) jadvallari: ilova ishlatmaydi, ~2,7 MB
+                "org/bouncycastle/pqc/**",
+            )
+        }
+        jniLibs {
+            excludes += setOf("**/x86/**", "**/x86_64/**")
         }
     }
 
@@ -75,6 +98,22 @@ android {
             // ba'zan javob bermaydi, şuning uçun Google'dagi nusxasidan olinadi
             it.systemProperty("robolectric.dependency.repo.id", "google-maven-mirror")
             it.systemProperty("robolectric.dependency.repo.url", "https://maven-central.storage-download.googleapis.com/maven2")
+        }
+    }
+}
+
+// Har APK'ning versionCode'i özgaça: universal < armeabi-v7a < arm64-v8a (ikkalasini ham qo'llaydigan qurilma arm64'ni oladi).
+// Eski kod = yiğiş raqami edi; yangisi uni 10 ga ko'paytiradi, şuning uçun o'rnatilgan eski versiya yangilanadi.
+androidComponents {
+    onVariants { variant ->
+        variant.outputs.forEach { output ->
+            val abi = output.filters.firstOrNull { it.filterType == FilterConfiguration.FilterType.ABI }?.identifier
+            val slot = when (abi) {
+                "armeabi-v7a" -> 1
+                "arm64-v8a" -> 2
+                else -> 0
+            }
+            output.versionCode.set(buildRun * 10 + slot)
         }
     }
 }
