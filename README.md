@@ -1,10 +1,22 @@
 # PDF Körgiç
 
-Kiçik Android ilova: PDF oçadi, matn va rasmni nusxalaydi, havolalarni oçadi, belgi va çizma qöşib saqlaydi.
+Kiçik Android ilova: PDF oçadi, matn va rasmni nusxalaydi, havolalarni oçadi, belgi va çizma qöşib saqlaydi. Reklamasiz, akkauntsiz, internetsiz işlaydi.
+
+## Yuklab olış
+
+[Release sahifasi](https://github.com/INSHAAALLAHPROGRAMMIST/pdf-korgich/releases): hozirgi versiya **v0.2.40** (sinov versiyasi, Android 8.0+). Uç fayl bor:
+
+| Fayl | Hajm | Kimga |
+|---|---|---|
+| `…-arm64-v8a.apk` | 25 MB | 2017-yildan keyingi telefonlarning ko'pçiligi |
+| `…-armeabi-v7a.apk` | 21 MB | eski 32-bitli telefonlar |
+| `…-universal.apk` | 34 MB | qaysini olişni bilmasangiz, şuni oling |
+
+APK'ni o'rnatişda Android «noma'lum manbadan o'rnatiş»ga ruxsat so'rashi mumkin. Yangilaş eski versiya ustiga o'rnatiladi (sertifikat o'zgarmagan).
 
 ## Imkoniyatlar
 
-- PDF oçiş: ilova ichidan yoki boşqa ilovadan «Bu bilan oç»; parolli fayllar; vertikal aylantiriş; 2 barmoq bilan kattalaştiriş.
+- PDF oçiş: ilova ichidan yoki boşqa ilovadan «Bu bilan oç»; parolli fayllar; vertikal aylantiriş; 2 barmoq bilan kattalaştiriş va kiçraytiriş (25% gaça), «Butun sahifa» (ekranga siğdiriş, gorizontal telefonda ham).
 - Matn: uzoq bosib so'z tanlaş, ikkala uçidagi tutqiçni sürib kengaytiriş; Nusxa, Hammasi, Ulaş. Nusxada qatorlar orasida probel, Enter esa faqat qator/abzas oxirida.
 - Rasm: rasm ustida uzoq bosilsa, şu rasm tanlanadi (sahifa mazmunidagi rasmlarning joyi PdfBox bilan topiladi, Sumatra'dagi «Copy Image» kabi) va asl piksel o'lçamida PNG sifatida nusxalanadi yoki ulaşiladi. Çizma va jadval uçun «Rasm» vositasida soha qö'lda tanlanadi.
 - Havolalar: sayt havolalari brauzerda oçiladi (faqat http, https, mailto, tel); hujjat ichidagi havolalar sahifaga ötadi.
@@ -12,7 +24,8 @@ Kiçik Android ilova: PDF oçadi, matn va rasmni nusxalaydi, havolalarni oçadi,
 - Qidiriş (o' va g' dagi apostrof turlari — ' ʻ ʼ ‘ ’ — farqlanmaydi), mundarija, sahifaga öt, qaranğı rejim.
 - OCR (offlayn, Tesseract): skanerlangan PDF yoki JPG/PNG rasm oçilib, menyudan «Matnni tani» tanlanadi (til: o'zbek lotin va kirill, rus, ingliz). Tanilgan matn PDF'ga körinmas qatlam bölib yoziladi: sahifa körinişi özgarmaydi, lekin matn tanlanadi, nusxalanadi va qidiriladi. Matni bor sahifalar o'tkazib yuboriladi.
 - Oçilganlar: ilova boş bölganda avval oçilgan fayllar plitalar bölib körinadi.
-- Toza körinişi (faqat körsatiş) va Toza nusxa (faylga yozadi, matnsiz sahifalar uçun): soya va notekis yoritilişni tekislab, kulrang yoki qora-oq qiladi. Soyali suratni avval Toza nusxa, keyin OCR qiling.
+- Toza körinişi (faqat körsatiş) va Toza nusxa (faylga yozadi, matnsiz sahifalar uçun; ketayotganda «Töxtat» bilan to'xtatiladi): soya va notekis yoritilişni tekislab, kulrang yoki qora-oq qiladi. Soyali suratni avval Toza nusxa, keyin OCR qiling.
+- Çiqiş: «Orqaga» va menyudagi «Yopiş» hujjatni yopib oçilganlarga qaytaradi; saqlanmagan özgariş bölsa, «Saqlaş / Bekor / Saqlamay yop» deb so'raydi.
 - Tahrir: matnni belgilaş (haqiqiy PDF annotatsiyasi), qalam bilan çizma, sahifani aylantiriş va öçiriş. Asl fayl özgarmaydi: «Saqlaş» yangi nusxa yozadi.
 
 ## Çegaralar
@@ -40,6 +53,6 @@ Qisqaça: kod bepul va ochiq, lekin **qurol va mudofaa sanoatida, insonlar hayot
 Bu kompyuterda JDK/SDK yöq, şuning uçun yiğiş GitHub Actions'da (`.github/workflows/build.yml`):
 push'da testlar, qölda ishga tuşirilganda APK.
 
-Uç APK çiqadi: `arm64-v8a` (2017-yildan keyingi telefonlarning ko'pçiligi), `armeabi-v7a` (eski 32-bitli telefonlar) va ikkalasini qamragan `universal` (qaysini olişni bilmasangiz, şuni oling; eng katta). Release'da R8 yoqilgan (kod kiçraytirilgan, nomlar özgartirilmagan): qoidalari `app/proguard-rules.pro`'da. `versionCode` = yiğiş raqami × 10 + ABI (universal 0, v7a 1, arm64 2).
+Uç APK çiqadi: `arm64-v8a` (2017-yildan keyingi telefonlarning ko'pçiligi), `armeabi-v7a` (eski 32-bitli telefonlar) va ikkalasini qamragan `universal` (qaysini olişni bilmasangiz, şuni oling; eng katta). Release'da R8 yoqilgan (kod kiçraytirilgan, nomlar özgartirilmagan): qoidalari `app/proguard-rules.pro`'da. R8 faqat release'da işlagani uçun uning to'ğriligi telefonda tekşiriladi. `versionCode` = yiğiş raqami × 10 + ABI (universal 0, v7a 1, arm64 2).
 
 Kutubxonalar: Pdfium (`io.legere:pdfiumandroid`), PdfBox-Android, Tesseract4Android. OCR til modellari repoda yöq: `scripts/fetch-tessdata.sh` ularni yiğişdan oldin yuklaydi (CI buni özi qiladi; qölda yiğsangiz, o'zingiz işlating).

@@ -1,15 +1,32 @@
 # PDF Körgiç: versiyalar tarixi
 
-## Keyingi versiya (yiğilmagan, sinovni kutmoqda)
+## v0.2.40 (pre-release, 2026-12-07)
 
-- **Uç APK:** arm64-v8a, armeabi-v7a va universal. Faqat özingizning telefoningiz uçun APK ~9–13 MB kiçik bölişi kerak (taxmin, ölçanmagan).
-- **R8 (kod kiçraytiriş)** va PdfBox ichidagi keraksiz BouncyCastle jadvallarini olib taşlaş. Ishlatilmagan kod olib taşlanadi; PDF oçiş, parolli fayl, OCR va saqlaş telefonda sinalmaguncha tasdiqlanmagan.
-- **«Orqaga» va «Yopiş» bir xil işlaydi.** Saqlanmagan özgarişlar bölsa, ikkalasi ham «Saqlaş / Bekor / Saqlamay yop» deb so'raydi. «Saqlaş» bosilsa, nusxa saqlanib, hujjat yopiladi (oldin oçiq qolardi).
+v0.2.37'dan keyingi özgarişlar. Ilova endi **uç APK** bölib çiqadi: `arm64-v8a`, `armeabi-v7a`, `universal` (qaysini olişni bilmasangiz, universal). APK: [release sahifasi](https://github.com/INSHAAALLAHPROGRAMMIST/pdf-korgich/releases/tag/v0.2.40).
+
+### Hajm
+
+| APK | Hajm | Kimga |
+|---|---|---|
+| `arm64-v8a` | 25,0 MB | 2017-yildan keyingi telefonlarning ko'pçiligi |
+| `armeabi-v7a` | 21,2 MB | eski 32-bitli telefonlar |
+| `universal` | 34,0 MB | bilmasangiz, şuni oling |
+
+Oldingi bitta APK 45,4 MB edi. Kiçrayişga sabab: har telefon uçun faqat özining native kutubxonalari, **R8** (ishlatilmagan kodni olib taşlaş: kod qismi 9,7 → 2,6 MB) va PdfBox ichidagi ishlatilmaydigan BouncyCastle jadvallarini olib taşlaş. Sertifikat v0.1.9 va v0.2.37 bilan bir xil, yangilaş eski versiya ustiga o'rnatiladi. `versionCode` = yiğiş raqami × 10 + ABI; şuning uçun universal'dan arm64'ga (yoki aksincha) almaştirişda Android «eski versiya» deyişi mumkin: o'çirib qayta o'rnating.
+
+### Yaxşilandi
+
+- **«Orqaga» va menyudagi «Yopiş» bir xil işlaydi.** Saqlanmagan özgarişlar bölsa, ikkalasi ham «Saqlaş / Bekor / Saqlamay yop» deb so'raydi. «Saqlaş» bosilsa, nusxa saqlanib, hujjat yopiladi (oldin oçiq qolardi). OCR yoki tozalaş ketayotganda yopib bölmaydi.
 - **«Toza nusxa»ni töxtatiş mumkin** («Töxtat» tugmasi OCR'dagidek). Tayyor bölgan sahifalar saqlanadi.
-- **Parol:** yozilganda yashirin (tugma bilan körsatiladi); noto'ğri parolda dialog yopilmaydi, parol saqlanadi va xato körsatiladi.
-- **Ekran aylanganda** dialoglar, qidiriş matni, OCR tanlovi va parol yöqolmaydi.
-- **Kiçraytiriş:** masştab 25% gaça (oldin 100% dan kam bölmasdi), sahifalar o'rtada turadi; yangi «Butun sahifa (ekranga siğdir)» menyu bandi gorizontal telefonda ham butun sahifani körsatadi.
-- `versionCode` sxemasi özgardi (yiğiş raqami × 10 + ABI): o'rnatilgan eski versiya ustiga yangilanişi kerak, telefonda tasdiqlanmagan. Boşqa ABI'ga (masalan, universal → arm64) almaştirişda Android «eski versiya» deyişi mumkin: o'çirib qayta o'rnating.
+- **Parol:** yozilganda yashirin (tugma bilan körsatiladi); noto'ğri parolda dialog yopilmaydi, yozilgan parol qoladi va xato körsatiladi.
+- **Ekran aylanganda** dialoglar, qidiriş matni, OCR tillari va parol yöqolmaydi.
+- **Kiçraytiriş:** masştab 25% gaça (oldin 100% dan kam bölmasdi), sahifalar o'rtada turadi. Yangi menyu bandi «Butun sahifa (ekranga siğdir)»: gorizontal telefonda butun sahifani körsatadi.
+
+### Tekşirilgani va tekşirilmagani
+
+- CI: testlar va uç APK yiğiş o'tdi; sertifikat va ABI tarkibi (x86 yö'q) avtomatik tekşirildi.
+- R8 faqat release'da işlaydi, şuning uçun uning to'ğriligi telefonda tekşiriladi (PDF oçiş, parolli fayl, OCR, saqlaş). Muallifning telefonida keng sinalmagan: xato topsangiz, Issues'ga yozing.
+- Zargarning (UX tekşiruvi) qolgan topilmalari (menyu guruhlaş, tugma ölçamlari, TalkBack, imlo bir xilligi va boşqalar) bu versiyada tuzatilmagan.
 
 ## v0.2.37 (pre-release, 2026-12-07)
 
@@ -44,7 +61,7 @@ Ilova versiyasi yiğiş raqami bilan belgilanadi (`0.2.<yiğiş>`). Quyidagilar 
 - OCR yengil Tesseract modellari bilan işlaydi (`tessdata_fast`). Yaxşi yoritilgan bosma matnda deyarli mukammal; soyali yoki xira suratda quyi-çap qatorlar buzilişi mumkin. Qisqa so'zlarda kirill-lotin adaşuvi uçraydi (masalan, `Нет` → `Het`).
 - Toza nusxa: faqat matnsiz sahifalarga; sahifadagi havola va çizmalar yö'qoladi; qaytarib bölmaydi (asl fayl özgarmaydi, «Saqlaş» yangi nusxa yozadi). Rasm va diagramma qora-oq rejimda buzilişi, soyali joyda esa suratdagi katta qora joylar oqarişi mumkin.
 - Qurilmada faqat muallifning sinovlari bölgan: OCR natijalari, tanlaş va tutqiçlar tasdiqlangan; taqdimot rejimi va oçilganlar plitalari keng sinalmagan.
-- APK ~45 MB (Tesseract va til modellari). Kiçraytiriş (ABI bo'yiça APK, ixtiyoriy modellar) hali qilinmagan.
+- APK ~45 MB (Tesseract va til modellari). ABI bo'yiça APK va R8 v0.2.40'da qilindi; ixtiyoriy til modellari hali yö'q.
 
 ## v0.1.9 (pre-release)
 
