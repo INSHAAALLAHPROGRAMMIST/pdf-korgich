@@ -1,5 +1,11 @@
 # PDF Körgiç: versiyalar tarixi
 
+## Keyingi versiya (sinovni kutmoqda)
+
+- **Jadval fayllari:** CSV, TSV, XLSX va ODS faqat öqiş uçun oçiladi: ikki tomonga suriş, birinçi qator tepada, varaqlar, qidiriş, katakni nusxalaş. Çegara: varaqda 20 000 qator va 256 ustun.
+- **Matn fayllari** (TXT, MD, LOG, JSON, kod) PDF sahifalariga aylantirib oçiladi (600 KB gaça).
+- Eski `.xls`, `.doc`, hamda DOCX va PPTX oçilmaydi: ilova buni xabar bilan aytadi.
+
 ## v0.2.40 (pre-release, 2026-12-07)
 
 v0.2.37'dan keyingi özgarişlar. Ilova endi **uç APK** bölib çiqadi: `arm64-v8a`, `armeabi-v7a`, `universal` (qaysini olişni bilmasangiz, universal). APK: [release sahifasi](https://github.com/INSHAAALLAHPROGRAMMIST/pdf-korgich/releases/tag/v0.2.40).

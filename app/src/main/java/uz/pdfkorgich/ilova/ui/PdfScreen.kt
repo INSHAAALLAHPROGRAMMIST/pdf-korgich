@@ -161,9 +161,10 @@ fun PdfApp(c: PdfController, onOpen: () -> Unit, onSaveAs: (String) -> Unit) {
 
     // Hujjat oçiq bölsa, «orqaga» ilovadan çiqmaydi: avval tanlanma/qidiriş/vosita yopiladi, keyin hujjat yopilib
     // oçilganlar röyxatiga qaytiladi. Röyxatda esa «orqaga» ilovadan çiqadi.
-    BackHandler(enabled = c.isOpen) {
+    BackHandler(enabled = c.hasDocument) {
         when {
             c.selection != null || c.crop != null -> c.clearSelection()
+            c.tableCell != null -> c.tableCell = null
             c.searchOpen -> c.closeSearch()
             c.tool != Tool.Select -> c.tool = Tool.Select
             else -> requestClose()
@@ -194,7 +195,9 @@ fun PdfApp(c: PdfController, onOpen: () -> Unit, onSaveAs: (String) -> Unit) {
                 .padding(pad)
                 .fillMaxSize(),
         ) {
-            if (!c.isOpen) {
+            if (c.table != null) {
+                TableScreen(c)
+            } else if (!c.isOpen) {
                 HomeScreen(c, onOpen)
             } else {
                 DocumentView(c, listState)
@@ -281,15 +284,18 @@ private fun MainBar(
     var menu by remember { mutableStateOf(false) }
     TopAppBar(
         title = {
-            Text(if (c.isOpen) c.name else "PDF Körgiç", maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text(if (c.hasDocument) c.name else "PDF Körgiç", maxLines = 1, overflow = TextOverflow.Ellipsis)
         },
         actions = {
-            if (c.isOpen) {
+            if (c.hasDocument) {
                 IconButton(onClick = { c.openSearch() }) { Icon(Icons.Default.Search, contentDescription = "Qidiriş") }
             }
             IconButton(onClick = { menu = true }) { Icon(Icons.Default.MoreVert, contentDescription = "Menyu") }
             DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
-                DropdownMenuItem(text = { Text("PDF oç") }, onClick = { menu = false; onOpen() })
+                DropdownMenuItem(text = { Text("Fayl oç") }, onClick = { menu = false; onOpen() })
+                if (c.table != null) {
+                    DropdownMenuItem(text = { Text("Yopiş (oçilganlar röyxati)") }, onClick = { menu = false; onClose() })
+                }
                 if (c.isOpen) {
                     DropdownMenuItem(text = { Text("Saqlaş (nusxa sifatida)") }, enabled = c.dirty, onClick = { menu = false; onSave() })
                     DropdownMenuItem(text = { Text("Yopiş (oçilganlar röyxati)") }, onClick = { menu = false; onClose() })
@@ -378,10 +384,12 @@ private fun SearchBar(c: PdfController) {
             )
         },
         actions = {
+            val count = if (c.table != null) c.tableHits.size else c.hits.size
+            val current = if (c.table != null) c.tableHitIndex else c.hitIndex
             if (c.searching) {
                 Text("…")
-            } else if (c.hits.isNotEmpty()) {
-                Text("${c.hitIndex + 1}/${c.hits.size}")
+            } else if (count > 0) {
+                Text("${current + 1}/$count")
                 TextButton(onClick = { c.nextHit(-1) }) { Text("‹") }
                 TextButton(onClick = { c.nextHit(1) }) { Text("›") }
             }
@@ -930,7 +938,7 @@ private fun HomeScreen(c: PdfController, onOpen: () -> Unit) {
         }
         if (recents.isEmpty()) {
             Text(
-                "PDF yoki rasm (JPG, PNG) oçing. Matn tanlaş va nusxalaş, havolalar, qidiriş, belgi va çizma, rasm nusxalaş, skaner va rasmdan matn tanişi (OCR), taqdimot.",
+                "PDF, rasm (JPG, PNG), jadval (CSV, XLSX, ODS) yoki matn faylini oçing. Matn tanlaş va nusxalaş, havolalar, qidiriş, belgi va çizma, rasm nusxalaş, skaner va rasmdan matn tanişi (OCR), taqdimot.",
                 style = MaterialTheme.typography.bodyMedium,
                 modifier = Modifier.padding(16.dp),
             )
@@ -966,6 +974,15 @@ private fun RecentTile(c: PdfController, r: Recent) {
                 .background(Color.White),
             contentAlignment = Alignment.TopCenter,
         ) {
+            // jadvallarning rasmi yöq: kengaytmasi yoziladi
+            if (thumb == null) {
+                Text(
+                    r.name.substringAfterLast('.', "").uppercase().take(5),
+                    style = MaterialTheme.typography.titleLarge,
+                    color = Color.Gray,
+                    modifier = Modifier.align(Alignment.Center),
+                )
+            }
             thumb?.let {
                 Image(
                     bitmap = it,

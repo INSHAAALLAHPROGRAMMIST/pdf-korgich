@@ -19,6 +19,19 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.platform.LocalContext
 import uz.pdfkorgich.ilova.ui.PdfApp
 
+private val OPEN_TYPES = arrayOf(
+    "application/pdf",
+    "image/jpeg",
+    "image/png",
+    "text/*",
+    "application/csv",
+    "application/json",
+    "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+    "application/vnd.oasis.opendocument.spreadsheet",
+    // ba'zi fayl menejerlari .csv faylni şu tur bilan beradi
+    "application/vnd.ms-excel",
+)
+
 class MainActivity : ComponentActivity() {
     private val vm: PdfController by viewModels()
 
@@ -42,7 +55,7 @@ class MainActivity : ComponentActivity() {
             AppTheme {
                 PdfApp(
                     c = vm,
-                    onOpen = { openLauncher.launch(arrayOf("application/pdf", "image/jpeg", "image/png")) },
+                    onOpen = { openLauncher.launch(OPEN_TYPES) },
                     onSaveAs = { suggested -> saveLauncher.launch(suggested) },
                 )
             }

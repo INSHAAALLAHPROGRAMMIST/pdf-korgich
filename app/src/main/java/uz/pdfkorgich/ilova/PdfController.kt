@@ -26,8 +26,13 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.asCoroutineDispatcher
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import uz.pdfkorgich.ilova.engine.CellRef
 import uz.pdfkorgich.ilova.engine.CleanMode
 import uz.pdfkorgich.ilova.engine.CropSel
+import uz.pdfkorgich.ilova.engine.FileKind
+import uz.pdfkorgich.ilova.engine.TableDoc
+import uz.pdfkorgich.ilova.engine.TableReader
+import uz.pdfkorgich.ilova.engine.TextPdf
 import uz.pdfkorgich.ilova.engine.HandlePos
 import uz.pdfkorgich.ilova.engine.Highlight
 import uz.pdfkorgich.ilova.engine.ImageHit
@@ -67,6 +72,7 @@ class PdfController(app: Application) : AndroidViewModel(app) {
     private val workDir = File(app.cacheDir, "work").apply { mkdirs() }
     private val work = File(workDir, "work.pdf")
     private val tmp = File(workDir, "tmp.pdf")
+    private val tableFile = File(workDir, "table.bin")
     private val shareDir = File(app.cacheDir, "share").apply { mkdirs() }
 
     // ---- hujjat holati
@@ -150,7 +156,38 @@ class PdfController(app: Application) : AndroidViewModel(app) {
         shareDir.listFiles()?.forEach { it.delete() }
     }
 
+    /** PDF (yoki PDF'ga aylantirilgan rasm/matn) oçiq. */
     val isOpen: Boolean get() = pageCount > 0
+
+    // ---- jadval (CSV, XLSX, ODS): faqat öqiş, PDF dvigatelisiz
+    var table by mutableStateOf<TableDoc?>(null)
+        private set
+    var tableSheet by mutableIntStateOf(0)
+    var tableCell by mutableStateOf<CellRef?>(null)
+    var tableHits by mutableStateOf<List<CellRef>>(emptyList())
+        private set
+    var tableHitIndex by mutableIntStateOf(-1)
+        private set
+
+    val hasDocument: Boolean get() = isOpen || table != null
+
+    fun copyCell(ref: CellRef) {
+        val text = table?.sheets?.getOrNull(ref.sheet)?.cell(ref.row, ref.col) ?: return
+        try {
+            val cm = ctx.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
+            cm.setPrimaryClip(ClipData.newPlainText("Katak", text))
+            message = "${ref.label} nusxalandi"
+        } catch (e: Throwable) {
+            message = "Matn juda katta, nusxalab bölmadi"
+        }
+    }
+
+    private fun showHit(index: Int) {
+        val ref = tableHits.getOrNull(index) ?: return
+        tableHitIndex = index
+        tableSheet = ref.sheet
+        tableCell = ref
+    }
 
     // ================================================================ oçiş
 
@@ -167,12 +204,12 @@ class PdfController(app: Application) : AndroidViewModel(app) {
     }
 
     /** Birinçi sahifaning kiçik rasmi bilan tarixga yozadi. Xatosi tarixdan boşqa hech narsani buzmaydi. */
-    private suspend fun recordRecent() {
+    private suspend fun recordRecent(source: File = work) {
         val uri = currentUri ?: return
         try {
             val id = recentStore.idFor(uri)
-            val target = withContext(Dispatchers.IO) { recentStore.reopenTarget(uri, work) }
-            val thumb = withContext(ed) {
+            val target = withContext(Dispatchers.IO) { recentStore.reopenTarget(uri, source) }
+            val thumb = if (table != null) null else withContext(ed) {
                 val s = engine.sizes.firstOrNull() ?: return@withContext null
                 val w = 320
                 engine.render(0, w, (w * s.h / s.w).roundToInt().coerceIn(1, 900))
@@ -208,13 +245,25 @@ class PdfController(app: Application) : AndroidViewModel(app) {
         viewModelScope.launch {
             busy = true
             try {
-                val label = withContext(Dispatchers.IO) { copyToWork(uri) }
-                name = displayName ?: label
+                val loaded = withContext(Dispatchers.IO) { copyToWork(uri, displayName) }
+                val doc = loaded.table
+                if (doc != null) withContext(ed) { engine.close() }
+                name = loaded.label
                 currentUri = uri
                 resetForNewDocument()
-                tryLoad(null)
+                if (doc != null) {
+                    stopPresent()
+                    bitmaps.evictAll()
+                    table = doc
+                    if (doc.sheets.any { it.truncated }) message = "Jadval juda katta: bir qismi körsatildi"
+                    recordRecent(tableFile)
+                } else {
+                    tryLoad(null)
+                }
             } catch (e: CancellationException) {
                 throw e
+            } catch (e: Unsupported) {
+                message = e.message
             } catch (e: Throwable) {
                 message = "Faylni oçib bölmadi"
                 // oçilmaydigan fayl tarixda qolmasin
@@ -225,40 +274,71 @@ class PdfController(app: Application) : AndroidViewModel(app) {
         }
     }
 
-    private fun copyToWork(uri: Uri): String {
+    private class Loaded(val label: String, val table: TableDoc?)
+
+    /** Qöllab-quvvatlanmaydigan format: xabari foydalanuvçiga körsatiladi. */
+    private class Unsupported(message: String) : Exception(message)
+
+    /**
+     * Faylni ichki papkaga ko'çiradi. Jadval bölsa öqib beradi (oçiq PDF'ga tegmaydi); rasm va matn PDF'ga
+     * aylantirilib, PDF bilan bir xil [work] fayliga qö'yiladi.
+     */
+    private fun copyToWork(uri: Uri, displayName: String?): Loaded {
         val resolver = ctx.contentResolver
         val input = resolver.openInputStream(uri) ?: error("Fayl oçilmadi")
         input.use { src -> tmp.outputStream().use { out -> src.copyTo(out, 64 * 1024) } }
-        if (ImagePdf.isImage(tmp)) {
-            // JPG/PNG: bir sahifali PDF'ga aylantiriladi (keyin OCR qilsa bölada)
-            val conv = File(workDir, "conv.pdf")
-            ImagePdf.convert(tmp, conv)
-            tmp.delete()
-            if (!conv.renameTo(tmp)) {
-                conv.copyTo(tmp, overwrite = true)
-                conv.delete()
+        var found: String? = null
+        if (uri.scheme == "content") {
+            runCatching {
+                resolver.query(uri, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null)?.use { c ->
+                    if (c.moveToFirst()) found = c.getString(0)
+                }
             }
+        }
+        val label = displayName ?: found ?: uri.lastPathSegment?.substringAfterLast('/') ?: "hujjat.pdf"
+        val mime = if (uri.scheme == "content") runCatching { resolver.getType(uri) }.getOrNull() else null
+
+        val kind = FileKind.detect(tmp, label, mime)
+        when (kind) {
+            FileKind.Office -> throw Unsupported("Word va PowerPoint fayllari oçilmaydi: WPS kabi ilovada oçing")
+            FileKind.Legacy -> throw Unsupported("Eski (.xls, .doc) yoki parolli Office fayli oçilmaydi")
+            FileKind.Csv, FileKind.Tsv, FileKind.Xlsx, FileKind.Ods -> {
+                val doc = TableReader.read(tmp, kind)
+                tmp.copyTo(tableFile, overwrite = true)
+                tmp.delete()
+                return Loaded(label, doc)
+            }
+            FileKind.Image, FileKind.Text -> {
+                // PDF'ga aylantiriladi: keyin tanlaş, qidiriş, belgi (rasmda OCR ham) PDF kabi işlaydi
+                val conv = File(workDir, "conv.pdf")
+                if (kind == FileKind.Image) {
+                    ImagePdf.convert(tmp, conv)
+                } else {
+                    TextPdf.convert(tmp, conv) { ctx.assets.open("fonts/NotoSans-Regular.ttf") }
+                }
+                tmp.delete()
+                if (!conv.renameTo(tmp)) {
+                    conv.copyTo(tmp, overwrite = true)
+                    conv.delete()
+                }
+            }
+            FileKind.Pdf, FileKind.Unknown -> Unit
         }
         runCatching { engine.close() }
         if (!tmp.renameTo(work)) {
             tmp.copyTo(work, overwrite = true)
             tmp.delete()
         }
-        var label: String? = null
-        if (uri.scheme == "content") {
-            runCatching {
-                resolver.query(uri, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null)?.use { c ->
-                    if (c.moveToFirst()) label = c.getString(0)
-                }
-            }
-        }
-        return label ?: uri.lastPathSegment?.substringAfterLast('/') ?: "hujjat.pdf"
+        return Loaded(label, null)
     }
 
     private fun resetForNewDocument() {
         selection = null
         crop = null
         anchor = null
+        table = null
+        tableSheet = 0
+        tableCell = null
         highlights.clear()
         strokes.clear()
         undoStack.clear()
@@ -1069,6 +1149,8 @@ class PdfController(app: Application) : AndroidViewModel(app) {
         searching = false
         hits = emptyList()
         hitIndex = -1
+        tableHits = emptyList()
+        tableHitIndex = -1
     }
 
     fun search(query: String) {
@@ -1077,6 +1159,23 @@ class PdfController(app: Application) : AndroidViewModel(app) {
         if (q.isEmpty()) {
             hits = emptyList()
             hitIndex = -1
+            tableHits = emptyList()
+            tableHitIndex = -1
+            return
+        }
+        val doc = table
+        if (doc != null) {
+            searchJob = viewModelScope.launch {
+                searching = true
+                try {
+                    val res = withContext(Dispatchers.Default) { doc.find(q) }
+                    tableHits = res
+                    tableHitIndex = -1
+                    if (res.isEmpty()) message = "Topilmadi" else showHit(0)
+                } finally {
+                    searching = false
+                }
+            }
             return
         }
         searchJob = viewModelScope.launch {
@@ -1094,6 +1193,11 @@ class PdfController(app: Application) : AndroidViewModel(app) {
     }
 
     fun nextHit(delta: Int) {
+        if (table != null) {
+            val n = tableHits.size
+            if (n > 0) showHit(((tableHitIndex + delta) % n + n) % n)
+            return
+        }
         if (hits.isEmpty()) return
         hitIndex = ((hitIndex + delta) % hits.size + hits.size) % hits.size
         jumpTo = hits[hitIndex].page
