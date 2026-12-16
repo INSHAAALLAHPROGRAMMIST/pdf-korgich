@@ -486,6 +486,9 @@ class PdfController(app: Application) : AndroidViewModel(app) {
         /** 1 dan kiçik masştab: gorizontal telefonda va planşetda butun sahifa körinişi uçun. */
         const val MIN_ZOOM = 0.25f
         const val MAX_ZOOM = 4f
+
+        /** Bundan uzun matn Intent içida emas, .txt fayl qilib yuboriladi. */
+        private const val MAX_SHARE_TEXT = 100_000
     }
 
     // ================================================================ havolalar
@@ -727,6 +730,102 @@ class PdfController(app: Application) : AndroidViewModel(app) {
                 message = "Matn juda katta, ulaşib bölmadi"
             }
         }
+    }
+
+    // ================================================================ butun fayl va sahifa matnini ulaşiş
+
+    /**
+     * Oçiq PDF'ni boşqa ilovaga yuboradi. Hali saqlanmagan belgi va çizmalar nusxaga yoziladi;
+     * hujjatning özi va «Ortga» tarixi özgarmaydi.
+     */
+    fun shareDocument() {
+        if (!isOpen || busy || ocrProgress != null || cleanProgress != null) return
+        val hs = highlights.toList()
+        val ss = strokes.toList()
+        viewModelScope.launch {
+            busy = true
+            try {
+                val f = withContext(Dispatchers.IO) {
+                    val out = File(shareDir, shareName("pdf"))
+                    if (hs.isEmpty() && ss.isEmpty()) {
+                        work.copyTo(out, overwrite = true)
+                    } else {
+                        PdfEditor.applyEdits(work, out, password, hs, ss)
+                    }
+                    out
+                }
+                shareFile(f, "application/pdf")
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Throwable) {
+                message = "Faylni ulaşib bölmadi"
+            } finally {
+                busy = false
+            }
+        }
+    }
+
+    /** [from]..[to] sahifalar matnini yuboradi (masalan, Sinov ilovasida savol tuziş uçun). Sahifalar 0 dan. */
+    fun shareText(from: Int, to: Int) {
+        if (!isOpen || busy) return
+        val pages = from.coerceIn(0, pageCount - 1)..to.coerceIn(0, pageCount - 1)
+        viewModelScope.launch {
+            busy = true
+            try {
+                val text = withContext(ed) {
+                    val sb = StringBuilder()
+                    for (p in pages) {
+                        val n = engine.charCount(p)
+                        if (n <= 0) continue
+                        val page = engine.textRange(p, 0, n - 1).trim()
+                        if (page.isEmpty()) continue
+                        if (sb.isNotEmpty()) sb.append('\n')
+                        sb.append(page)
+                    }
+                    sb.toString()
+                }
+                if (text.isBlank()) {
+                    message = "Matn topilmadi. Skaner qilingan bölsa, avval «Matnni tani (OCR)»"
+                } else if (text.length <= MAX_SHARE_TEXT) {
+                    val i = Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, text)
+                    ctx.startActivity(Intent.createChooser(i, "Ulaş").addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+                } else {
+                    // Android uzun matnni ilovalar orasida uzata olmaydi: fayl qilib yuboriladi
+                    val f = withContext(Dispatchers.IO) {
+                        File(shareDir, shareName("txt")).apply { writeText(text) }
+                    }
+                    shareFile(f, "text/plain")
+                }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Throwable) {
+                message = "Matnni ulaşib bölmadi"
+            } finally {
+                busy = false
+            }
+        }
+    }
+
+    private fun shareName(extension: String): String {
+        val base = name.substringBeforeLast('.', name)
+            .replace(Regex("[\\\\/:*?\"<>|]"), "_")
+            .take(60)
+            .ifBlank { "hujjat" }
+        return "$base.$extension"
+    }
+
+    private fun shareFile(f: File, type: String) {
+        val uri = uriFor(f)
+        val i = Intent(Intent.ACTION_SEND)
+            .setType(type)
+            .putExtra(Intent.EXTRA_STREAM, uri)
+            .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+        // Ba'zi ilovalar ruxsatni faqat clipData orqali oladi
+        i.clipData = ClipData.newRawUri(f.name, uri)
+        ctx.startActivity(
+            Intent.createChooser(i, "Ulaş")
+                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_GRANT_READ_URI_PERMISSION),
+        )
     }
 
     // ================================================================ tahrir

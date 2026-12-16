@@ -40,6 +40,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.Search
+import androidx.compose.material.icons.filled.Share
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.Checkbox
@@ -134,6 +135,7 @@ fun PdfApp(c: PdfController, onOpen: () -> Unit, onSaveAs: (String) -> Unit) {
     var showDelete by rememberSaveable { mutableStateOf(false) }
     var showOcr by rememberSaveable { mutableStateOf(false) }
     var showClean by rememberSaveable { mutableStateOf(false) }
+    var showShare by rememberSaveable { mutableStateOf(false) }
 
     LaunchedEffect(c.message) {
         c.message?.let {
@@ -185,6 +187,7 @@ fun PdfApp(c: PdfController, onOpen: () -> Unit, onSaveAs: (String) -> Unit) {
                 onDelete = { showDelete = true },
                 onOcr = { showOcr = true },
                 onClean = { showClean = true },
+                onShare = { showShare = true },
             )
         },
         bottomBar = { if (c.isOpen) ToolBar(c) { save(false) } },
@@ -220,6 +223,7 @@ fun PdfApp(c: PdfController, onOpen: () -> Unit, onSaveAs: (String) -> Unit) {
 
     if (showOcr) OcrDialog(c, listState.firstVisibleItemIndex) { showOcr = false }
     if (showClean) CleanDialog(c, listState.firstVisibleItemIndex) { showClean = false }
+    if (showShare) ShareDialog(c, listState.firstVisibleItemIndex) { showShare = false }
 
     if (c.presenting) PresentScreen(c)
 
@@ -280,6 +284,7 @@ private fun MainBar(
     onDelete: () -> Unit,
     onOcr: () -> Unit,
     onClean: () -> Unit,
+    onShare: () -> Unit,
 ) {
     var menu by remember { mutableStateOf(false) }
     TopAppBar(
@@ -289,6 +294,12 @@ private fun MainBar(
         actions = {
             if (c.hasDocument) {
                 IconButton(onClick = { c.openSearch() }) { Icon(Icons.Default.Search, contentDescription = "Qidiriş") }
+            }
+            if (c.isOpen) {
+                IconButton(
+                    onClick = onShare,
+                    enabled = !c.busy && c.ocrProgress == null && c.cleanProgress == null,
+                ) { Icon(Icons.Default.Share, contentDescription = "Ulaşiş") }
             }
             IconButton(onClick = { menu = true }) { Icon(Icons.Default.MoreVert, contentDescription = "Menyu") }
             DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
@@ -814,6 +825,61 @@ private fun BoxScope.OcrStatus(c: PdfController) {
             TextButton(onClick = { if (p != null) c.stopOcr() else c.stopClean() }) { Text("Töxtat") }
         }
     }
+}
+
+/** Yuqori paneldagi «Ulaşiş»: faylning özi yoki sahifalar matni. */
+@Composable
+private fun ShareDialog(c: PdfController, page: Int, onDismiss: () -> Unit) {
+    var from by rememberSaveable { mutableStateOf("${page + 1}") }
+    var to by rememberSaveable { mutableStateOf("${page + 1}") }
+    val first = from.toIntOrNull()
+    val last = to.toIntOrNull()
+    val valid = first != null && last != null && first in 1..c.pageCount && last in first..c.pageCount
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text("Ulaşiş") },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                Button(
+                    onClick = {
+                        c.shareDocument()
+                        onDismiss()
+                    },
+                    modifier = Modifier.fillMaxWidth(),
+                ) { Text("PDF faylni yuboriş") }
+                HorizontalDivider()
+                Text("Yoki sahifalar matnini (masalan, Sinov'da savol tuziş uçun)")
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    OutlinedTextField(
+                        value = from,
+                        onValueChange = { from = it.filter(Char::isDigit).take(5) },
+                        label = { Text("Boşi") },
+                        singleLine = true,
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                        modifier = Modifier.weight(1f),
+                    )
+                    OutlinedTextField(
+                        value = to,
+                        onValueChange = { to = it.filter(Char::isDigit).take(5) },
+                        label = { Text("Oxiri") },
+                        singleLine = true,
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                        modifier = Modifier.weight(1f),
+                    )
+                }
+                Button(
+                    onClick = {
+                        c.shareText(first!! - 1, last!! - 1)
+                        onDismiss()
+                    },
+                    enabled = valid,
+                    modifier = Modifier.fillMaxWidth(),
+                ) { Text("Matnni yuboriş") }
+            }
+        },
+        confirmButton = {},
+        dismissButton = { TextButton(onClick = onDismiss) { Text("Bekor") } },
+    )
 }
 
 @Composable
