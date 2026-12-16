@@ -4,7 +4,7 @@
 
 APK: [release sahifasi](https://github.com/INSHAAALLAHPROGRAMMIST/pdf-korgich/releases/tag/v0.2.46). CI testlari ötgan; telefonda hali sinalmagan.
 
-- **Markdown (.md)** fayllar endi bezakli oçiladi: sarlavha, qalin va qiya yozuv, röyxat va katakçalar, jadval, iqtibos, kod bö'lagi, bosiladigan havolalar. Rasmlar körsatilmaydi (ö'rnida nomi turadi).
+- **Markdown (.md)** fayllar endi bezakli oçiladi: sarlavha, qalin va qiya yozuv, röyxat va katakçalar, jadval, iqtibos, kod bölagi, bosiladigan havolalar. Rasmlar körsatilmaydi (örnida nomi turadi).
 
 ## v0.2.44 (pre-release, 2026-12-16)
 
@@ -23,61 +23,61 @@ v0.2.37'dan keyingi özgarişlar. Ilova endi **uç APK** bölib çiqadi: `arm64-
 
 | APK | Hajm | Kimga |
 |---|---|---|
-| `arm64-v8a` | 25,0 MB | 2017-yildan keyingi telefonlarning ko'pçiligi |
+| `arm64-v8a` | 25,0 MB | 2017-yildan keyingi telefonlarning köpçiligi |
 | `armeabi-v7a` | 21,2 MB | eski 32-bitli telefonlar |
 | `universal` | 34,0 MB | bilmasangiz, şuni oling |
 
-Oldingi bitta APK 45,4 MB edi. Kiçrayişga sabab: har telefon uçun faqat özining native kutubxonalari, **R8** (ishlatilmagan kodni olib taşlaş: kod qismi 9,7 → 2,6 MB) va PdfBox ichidagi ishlatilmaydigan BouncyCastle jadvallarini olib taşlaş. Sertifikat v0.1.9 va v0.2.37 bilan bir xil, yangilaş eski versiya ustiga o'rnatiladi. `versionCode` = yiğiş raqami × 10 + ABI; şuning uçun universal'dan arm64'ga (yoki aksincha) almaştirişda Android «eski versiya» deyişi mumkin: o'çirib qayta o'rnating.
+Oldingi bitta APK 45,4 MB edi. Kiçrayişga sabab: har telefon uçun faqat özining native kutubxonalari, **R8** (işlatilmagan kodni olib taşlaş: kod qismi 9,7 → 2,6 MB) va PdfBox içidagi işlatilmaydigan BouncyCastle jadvallarini olib taşlaş. Sertifikat v0.1.9 va v0.2.37 bilan bir xil, yangilaş eski versiya ustiga örnatiladi. `versionCode` = yiğiş raqami × 10 + ABI; şuning uçun universal'dan arm64'ga (yoki aksinça) almaştirişda Android «eski versiya» deyişi mumkin: öçirib qayta örnating.
 
 ### Yaxşilandi
 
-- **«Orqaga» va menyudagi «Yopiş» bir xil işlaydi.** Saqlanmagan özgarişlar bölsa, ikkalasi ham «Saqlaş / Bekor / Saqlamay yop» deb so'raydi. «Saqlaş» bosilsa, nusxa saqlanib, hujjat yopiladi (oldin oçiq qolardi). OCR yoki tozalaş ketayotganda yopib bölmaydi.
+- **«Orqaga» va menyudagi «Yopiş» bir xil işlaydi.** Saqlanmagan özgarişlar bölsa, ikkalasi ham «Saqlaş / Bekor / Saqlamay yop» deb söraydi. «Saqlaş» bosilsa, nusxa saqlanib, hujjat yopiladi (oldin oçiq qolardi). OCR yoki tozalaş ketayotganda yopib bölmaydi.
 - **«Toza nusxa»ni töxtatiş mumkin** («Töxtat» tugmasi OCR'dagidek). Tayyor bölgan sahifalar saqlanadi.
-- **Parol:** yozilganda yashirin (tugma bilan körsatiladi); noto'ğri parolda dialog yopilmaydi, yozilgan parol qoladi va xato körsatiladi.
+- **Parol:** yozilganda yaşirin (tugma bilan körsatiladi); notöğri parolda dialog yopilmaydi, yozilgan parol qoladi va xato körsatiladi.
 - **Ekran aylanganda** dialoglar, qidiriş matni, OCR tillari va parol yöqolmaydi.
-- **Kiçraytiriş:** masştab 25% gaça (oldin 100% dan kam bölmasdi), sahifalar o'rtada turadi. Yangi menyu bandi «Butun sahifa (ekranga siğdir)»: gorizontal telefonda butun sahifani körsatadi.
+- **Kiçraytiriş:** masştab 25% gaça (oldin 100% dan kam bölmasdi), sahifalar örtada turadi. Yangi menyu bandi «Butun sahifa (ekranga siğdir)»: gorizontal telefonda butun sahifani körsatadi.
 
 ### Tekşirilgani va tekşirilmagani
 
-- CI: testlar va uç APK yiğiş o'tdi; sertifikat va ABI tarkibi (x86 yö'q) avtomatik tekşirildi.
-- R8 faqat release'da işlaydi, şuning uçun uning to'ğriligi telefonda tekşiriladi (PDF oçiş, parolli fayl, OCR, saqlaş). Muallifning telefonida keng sinalmagan: xato topsangiz, Issues'ga yozing.
+- CI: testlar va uç APK yiğiş ötdi; sertifikat va ABI tarkibi (x86 yöq) avtomatik tekşirildi.
+- R8 faqat release'da işlaydi, şuning uçun uning töğriligi telefonda tekşiriladi (PDF oçiş, parolli fayl, OCR, saqlaş). Muallifning telefonida keng sinalmagan: xato topsangiz, Issues'ga yozing.
 - Zargarning (UX tekşiruvi) qolgan topilmalari (menyu guruhlaş, tugma ölçamlari, TalkBack, imlo bir xilligi va boşqalar) bu versiyada tuzatilmagan.
 
 ## v0.2.37 (pre-release, 2026-12-07)
 
-Ilova versiyasi yiğiş raqami bilan belgilanadi (`0.2.<yiğiş>`). Quyidagilar v0.1.9'dan keyin qö'şilgan. APK: [release sahifasi](https://github.com/INSHAAALLAHPROGRAMMIST/pdf-korgich/releases/tag/v0.2.37).
+Ilova versiyasi yiğiş raqami bilan belgilanadi (`0.2.<yiğiş>`). Quyidagilar v0.1.9'dan keyin qöşilgan. APK: [release sahifasi](https://github.com/INSHAAALLAHPROGRAMMIST/pdf-korgich/releases/tag/v0.2.37).
 
 ### Yangi
 
-- **OCR (offlayn, Tesseract).** Skanerlangan PDF yoki JPG/PNG: menyudan «Matnni tani». Til: o'zbek (lotin, kirill), rus, ingliz. Tanilgan matn PDF'ga körinmas qatlam bölib yoziladi: sahifa körinişi özgarmaydi, matn tanlanadi, nusxalanadi, qidiriladi. Natija xabarida so'zlar soni, tashlangan ishonçsiz so'zlar va tanlangan tillar körinadi.
+- **OCR (offlayn, Tesseract).** Skanerlangan PDF yoki JPG/PNG: menyudan «Matnni tani». Til: özbek (lotin, kirill), rus, ingliz. Tanilgan matn PDF'ga körinmas qatlam bölib yoziladi: sahifa körinişi özgarmaydi, matn tanlanadi, nusxalanadi, qidiriladi. Natija xabarida sözlar soni, taşlangan işonçsiz sözlar va tanlangan tillar körinadi.
 - **JPG/PNG oçiş.** Rasm bir sahifali PDF qilinib oçiladi (150 dpi deb olinadi); EXIF aylantirişi hisobga olinadi.
 - **Toza körinişi** (menyu): sahifa kulrang yoki qora-oq körsatiladi, soya va notekis yoritiliş tekislanadi. Fayl özgarmaydi.
 - **Toza nusxa** (menyu, tajribaviy): matnsiz (skan, surat) sahifalarni tozalab, ~200 dpi rasm bölib faylga yozadi (kulrang yoki qora-oq; joriy sahifa yoki hammasi). Tavsiya tartibi: avval Toza nusxa, keyin OCR.
-- **Taqdimot (ijro etiş).** To'liq ekran, hajm tugmalari va klikker bilan almaştiriş.
+- **Taqdimot (ijro etiş).** Töliq ekran, hajm tugmalari va klikker bilan almaştiriş.
 - **Oçilganlar tarixi.** Ilova boş bölganda avval oçilgan fayllar plita (miniatyura) bölib körinadi.
-- **Matn tanlaş tutqiçlari.** Tanlanma ikkala uçida tutqiç: sürib keyingi/oldingi so'zlarni qö'şiş.
+- **Matn tanlaş tutqiçlari.** Tanlanma ikkala uçida tutqiç: surib keyingi/oldingi sözlarni qöşiş.
 - **Sahifalar aro matn tanlaş.** Tanlanma sahifadan sahifaga davom etadi; sahifa raqami va sarlavha ham nusxaga tuşadi.
 - **Apostrofga befarq qidiriş.** o' va g' dagi ' ʻ ʼ ‘ ’ turlari farqlanmaydi.
 
 ### Yaxşilandi
 
-- Nusxadagi qator o'tişlari: kamida probel; Enter faqat haqiqiy qator/abzas oxirida. Katta harf yoki belgi bilan boşlanadigan qatorlar (fayl yo'li, ro'yxat) alohida qatorda qoladi.
-- OCR qatlami: so'zlar geometriya bo'yiça qatorlarga ajratiladi; qiyşiq suratda har so'z özining qatorida çiqadi.
-- OCR: OCR bö'lgan qator bö'laklari (soya çegarasida) bir qatorga qayta yig'iladi; ikki ustunli jadval ajralib qoladi. OCR qö'ygan soxta probellar (juda kiçik oraliq) olib taşlanadi; 1–2 belgili shovqin so'zlarga yuqoriroq ishonç talab qilinadi.
+- Nusxadagi qator ötişlari: kamida probel; Enter faqat haqiqiy qator/abzas oxirida. Katta harf yoki belgi bilan boşlanadigan qatorlar (fayl yöli, röyxat) alohida qatorda qoladi.
+- OCR qatlami: sözlar geometriya böyiça qatorlarga ajratiladi; qiyşiq suratda har söz özining qatorida çiqadi.
+- OCR: OCR bölgan qator bölaklari (soya çegarasida) bir qatorga qayta yiğiladi; ikki ustunli jadval ajralib qoladi. OCR qöygan soxta probellar (juda kiçik oraliq) olib taşlanadi; 1–2 belgili şovqin sözlarga yuqoriroq işonç talab qilinadi.
 - Masştablangan sahifada matn tanlaş (oldin faqat rasm tanlanardi).
-- «Orqaga» (çiqiş) tugmasi: hujjat oçiq bölsa, ilovadan çiqmaydi. Avval tanlanma/qidiriş/vosita yopiladi, keyin hujjat yopilib oçilganlar röyxatiga qaytiladi (saqlanmagan özgarişlar bölsa, «Saqlaş / Bekor / Saqlamay yop» so'raladi; OCR va tozalaş ketayotganda kutişni so'raydi). Röyxatda «orqaga» ilovadan çiqadi.
+- «Orqaga» (çiqiş) tugmasi: hujjat oçiq bölsa, ilovadan çiqmaydi. Avval tanlanma/qidiriş/vosita yopiladi, keyin hujjat yopilib oçilganlar röyxatiga qaytiladi (saqlanmagan özgarişlar bölsa, «Saqlaş / Bekor / Saqlamay yop» söraladi; OCR va tozalaş ketayotganda kutişni söraydi). Röyxatda «orqaga» ilovadan çiqadi.
 
 ### Olib taşlandi
 
 - «Kuçli soya» OCR rejimi (qora-oq çegara): sinovlarda har doim yomonlaştirdi.
 
-### Hali yö'q / çegaralar
+### Hali yöq / çegaralar
 
-- OCR yengil Tesseract modellari bilan işlaydi (`tessdata_fast`). Yaxşi yoritilgan bosma matnda deyarli mukammal; soyali yoki xira suratda quyi-çap qatorlar buzilişi mumkin. Qisqa so'zlarda kirill-lotin adaşuvi uçraydi (masalan, `Нет` → `Het`).
-- Toza nusxa: faqat matnsiz sahifalarga; sahifadagi havola va çizmalar yö'qoladi; qaytarib bölmaydi (asl fayl özgarmaydi, «Saqlaş» yangi nusxa yozadi). Rasm va diagramma qora-oq rejimda buzilişi, soyali joyda esa suratdagi katta qora joylar oqarişi mumkin.
+- OCR yengil Tesseract modellari bilan işlaydi (`tessdata_fast`). Yaxşi yoritilgan bosma matnda deyarli mukammal; soyali yoki xira suratda quyi-çap qatorlar buzilişi mumkin. Qisqa sözlarda kirill-lotin adaşuvi uçraydi (masalan, `Нет` → `Het`).
+- Toza nusxa: faqat matnsiz sahifalarga; sahifadagi havola va çizmalar yöqoladi; qaytarib bölmaydi (asl fayl özgarmaydi, «Saqlaş» yangi nusxa yozadi). Rasm va diagramma qora-oq rejimda buzilişi, soyali joyda esa suratdagi katta qora joylar oqarişi mumkin.
 - Qurilmada faqat muallifning sinovlari bölgan: OCR natijalari, tanlaş va tutqiçlar tasdiqlangan; taqdimot rejimi va oçilganlar plitalari keng sinalmagan.
-- APK ~45 MB (Tesseract va til modellari). ABI bo'yiça APK va R8 v0.2.40'da qilindi; ixtiyoriy til modellari hali yö'q.
+- APK ~45 MB (Tesseract va til modellari). ABI böyiça APK va R8 v0.2.40'da qilindi; ixtiyoriy til modellari hali yöq.
 
 ## v0.1.9 (pre-release)
 
-Birinçi ochiq versiya: PDF oçiş (parolli ham), matn va rasm nusxalaş, havolalar, qidiriş, mundarija, belgi va qalam bilan çizma, sahifani aylantiriş/öçiriş, saqlaş (yangi nusxa), qaranğı rejim.
+Birinçi oçiq versiya: PDF oçiş (parolli ham), matn va rasm nusxalaş, havolalar, qidiriş, mundarija, belgi va qalam bilan çizma, sahifani aylantiriş/öçiriş, saqlaş (yangi nusxa), qoronği rejim.

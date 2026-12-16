@@ -1,6 +1,6 @@
-# Üçinçi tomon kutubxonalari
+# Uçinçi tomon kutubxonalari
 
-Bu loyiha özining kodiga litsenziya qö'llaydi (`LICENSE`), lekin quyidagi kutubxonalar özlarining litsenziyalari ostida qoladi:
+Bu loyiha özining kodiga litsenziya qöllaydi (`LICENSE`), lekin quyidagi kutubxonalar özlarining litsenziyalari ostida qoladi:
 
 | Kutubxona | Litsenziya | Qayerda |
 |---|---|---|
@@ -13,4 +13,4 @@ Bu loyiha özining kodiga litsenziya qö'llaydi (`LICENSE`), lekin quyidagi kutu
 | [tessdata_fast](https://github.com/tesseract-ocr/tessdata_fast) (uzb, uzb_cyrl, rus, eng; yiğiş paytida yuklanadi) | Apache License 2.0 | OCR til modellari |
 | [Noto Sans](https://github.com/notofonts/latin-greek-cyrillic) (`app/src/main/assets/fonts/`) | SIL Open Font License 1.1 (`OFL.txt` yonida) | OCR'dan keyin PDF'ga yoziladigan körinmas matn qatlami şrifti |
 
-Kutubxonalar kodi repoga ko'çirilmagan: ular Gradle orqali ulanadi. Istisno — şrift fayli (yuqoridagi litsenziyasi bilan birga).
+Kutubxonalar kodi repoga köçirilmagan: ular Gradle orqali ulanadi. Istisno — şrift fayli (yuqoridagi litsenziyasi bilan birga).
