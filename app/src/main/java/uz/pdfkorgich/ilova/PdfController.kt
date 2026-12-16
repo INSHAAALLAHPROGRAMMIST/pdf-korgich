@@ -37,6 +37,7 @@ import uz.pdfkorgich.ilova.engine.HandlePos
 import uz.pdfkorgich.ilova.engine.Highlight
 import uz.pdfkorgich.ilova.engine.ImageHit
 import uz.pdfkorgich.ilova.engine.ImagePdf
+import uz.pdfkorgich.ilova.engine.MarkdownPdf
 import uz.pdfkorgich.ilova.engine.LinkHit
 import uz.pdfkorgich.ilova.engine.OcrEngine
 import uz.pdfkorgich.ilova.engine.OcrLayer
@@ -308,11 +309,13 @@ class PdfController(app: Application) : AndroidViewModel(app) {
                 tmp.delete()
                 return Loaded(label, doc)
             }
-            FileKind.Image, FileKind.Text -> {
+            FileKind.Image, FileKind.Text, FileKind.Markdown -> {
                 // PDF'ga aylantiriladi: keyin tanlaş, qidiriş, belgi (rasmda OCR ham) PDF kabi işlaydi
                 val conv = File(workDir, "conv.pdf")
                 if (kind == FileKind.Image) {
                     ImagePdf.convert(tmp, conv)
+                } else if (kind == FileKind.Markdown) {
+                    MarkdownPdf.convert(tmp, conv) { ctx.assets.open("fonts/NotoSans-Regular.ttf") }
                 } else {
                     TextPdf.convert(tmp, conv) { ctx.assets.open("fonts/NotoSans-Regular.ttf") }
                 }

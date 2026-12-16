@@ -18,7 +18,8 @@ APK'ni o'rnatişda Android «noma'lum manbadan o'rnatiş»ga ruxsat so'rashi mum
 
 - PDF oçiş: ilova ichidan yoki boşqa ilovadan «Bu bilan oç»; parolli fayllar; vertikal aylantiriş; 2 barmoq bilan kattalaştiriş va kiçraytiriş (25% gaça), «Butun sahifa» (ekranga siğdiriş, gorizontal telefonda ham).
 - Jadval: CSV, TSV, XLSX, ODS (faqat öqiş): ikki tomonga suriladi, birinçi qator tepada turadi, varaqlar pastda, qidiriş, katakni nusxalaş. Bezak, diagramma va rasm körsatilmaydi; formulaning saqlangan natijasi çiqadi.
-- Matn fayli (TXT, MD, LOG, JSON va boşqalar): PDF sahifalariga aylantirib oçiladi.
+- Markdown (.md): sarlavha, röyxat, jadval, iqtibos, kod va havolalar bezagi bilan oçiladi; rasmlar ö'rnida nomi körsatiladi.
+- Matn fayli (TXT, LOG, JSON va boşqalar): PDF sahifalariga aylantirib oçiladi.
 - Matn: uzoq bosib so'z tanlaş, ikkala uçidagi tutqiçni sürib kengaytiriş; Nusxa, Hammasi, Ulaş. Nusxada qatorlar orasida probel, Enter esa faqat qator/abzas oxirida.
 - Ulaşiş (yuqori paneldagi tugma): PDF faylning özi (saqlanmagan belgilar bilan) yoki tanlangan sahifalar matni. Matnni [Sinov](https://github.com/INSHAAALLAHPROGRAMMIST/sinov) ilovasiga yuborib, test qilsa böladi.
 - Rasm: rasm ustida uzoq bosilsa, şu rasm tanlanadi (sahifa mazmunidagi rasmlarning joyi PdfBox bilan topiladi, Sumatra'dagi «Copy Image» kabi) va asl piksel o'lçamida PNG sifatida nusxalanadi yoki ulaşiladi. Çizma va jadval uçun «Rasm» vositasida soha qö'lda tanlanadi.

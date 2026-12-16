@@ -5,7 +5,7 @@ import java.util.zip.ZipFile
 
 /** Oçilayotgan fayl turi. Avval mazmuniga (boş baytlar), keyin nomidagi kengaytmaga qarab aniqlanadi. */
 enum class FileKind {
-    Pdf, Image, Csv, Tsv, Text, Xlsx, Ods,
+    Pdf, Image, Csv, Tsv, Text, Markdown, Xlsx, Ods,
 
     /** DOCX, PPTX, ODT kabi: qöllab-quvvatlanmaydi. */
     Office,
@@ -18,7 +18,7 @@ enum class FileKind {
 
     companion object {
         private val TEXT_EXT = setOf(
-            "txt", "md", "log", "json", "xml", "ini", "cfg", "conf", "yml", "yaml", "srt", "vtt",
+            "txt", "log", "json", "xml", "ini", "cfg", "conf", "yml", "yaml", "srt", "vtt",
             "py", "kt", "java", "c", "cpp", "h", "hpp", "js", "ts", "css", "sh", "bat", "ps1", "sql", "ino",
         )
 
@@ -47,6 +47,7 @@ enum class FileKind {
             return when {
                 ext == "csv" || mime == "text/csv" || mime == "text/comma-separated-values" -> Csv
                 ext == "tsv" || ext == "tab" || mime == "text/tab-separated-values" -> Tsv
+                ext == "md" || ext == "markdown" || mime == "text/markdown" -> Markdown
                 ext in TEXT_EXT || mime?.startsWith("text/") == true -> Text
                 else -> Unknown
             }

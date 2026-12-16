@@ -10,7 +10,7 @@ import java.io.InputStream
 
 /** Matn faylini A4 sahifali PDF'ga aylantiradi: şundan keyin tanlaş, qidiriş va belgi PDF'dagidek işlaydi. */
 object TextPdf {
-    private const val MAX_BYTES = 600 * 1024
+    internal const val MAX_BYTES = 600 * 1024
     private const val MARGIN = 40f
     private const val SIZE = 10f
     private const val LEADING = 14f
