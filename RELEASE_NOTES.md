@@ -1,6 +1,8 @@
 # PDF Körgiç: versiyalar tarixi
 
-## Keyingi versiya (hali çiqarilmagan)
+## v0.2.46 (pre-release, 2026-12-16)
+
+APK: [release sahifasi](https://github.com/INSHAAALLAHPROGRAMMIST/pdf-korgich/releases/tag/v0.2.46). CI testlari ötgan; telefonda hali sinalmagan.
 
 - **Markdown (.md)** fayllar endi bezakli oçiladi: sarlavha, qalin va qiya yozuv, röyxat va katakçalar, jadval, iqtibos, kod bö'lagi, bosiladigan havolalar. Rasmlar körsatilmaydi (ö'rnida nomi turadi).
 

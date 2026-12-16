@@ -4,7 +4,7 @@ Kiçik Android ilova: PDF oçadi, matn va rasmni nusxalaydi, havolalarni oçadi,
 
 ## Yuklab olış
 
-[Release sahifasi](https://github.com/INSHAAALLAHPROGRAMMIST/pdf-korgich/releases): hozirgi versiya **v0.2.44** (sinov versiyasi, Android 8.0+). Uç fayl bor:
+[Release sahifasi](https://github.com/INSHAAALLAHPROGRAMMIST/pdf-korgich/releases): hozirgi versiya **v0.2.46** (sinov versiyasi, Android 8.0+). Uç fayl bor:
 
 | Fayl | Hajm | Kimga |
 |---|---|---|
