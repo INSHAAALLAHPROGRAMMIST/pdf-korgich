@@ -4,7 +4,7 @@ Kiçik Android ilova: PDF oçadi, matn va rasmni nusxalaydi, havolalarni oçadi,
 
 ## Yuklab olış
 
-[Release sahifasi](https://github.com/INSHAAALLAHPROGRAMMIST/pdf-korgich/releases): hozirgi versiya **v0.2.40** (sinov versiyasi, Android 8.0+). Uç fayl bor:
+[Release sahifasi](https://github.com/INSHAAALLAHPROGRAMMIST/pdf-korgich/releases): hozirgi versiya **v0.2.44** (sinov versiyasi, Android 8.0+). Uç fayl bor:
 
 | Fayl | Hajm | Kimga |
 |---|---|---|
@@ -17,9 +17,10 @@ APK'ni o'rnatişda Android «noma'lum manbadan o'rnatiş»ga ruxsat so'rashi mum
 ## Imkoniyatlar
 
 - PDF oçiş: ilova ichidan yoki boşqa ilovadan «Bu bilan oç»; parolli fayllar; vertikal aylantiriş; 2 barmoq bilan kattalaştiriş va kiçraytiriş (25% gaça), «Butun sahifa» (ekranga siğdiriş, gorizontal telefonda ham).
-- Jadval: CSV, TSV, XLSX, ODS (faqat öqiş, hali reliz qilinmagan): ikki tomonga suriladi, birinçi qator tepada turadi, varaqlar pastda, qidiriş, katakni nusxalaş. Bezak, diagramma va rasm körsatilmaydi; formulaning saqlangan natijasi çiqadi.
-- Matn fayli (TXT, MD, LOG, JSON va boşqalar, hali reliz qilinmagan): PDF sahifalariga aylantirib oçiladi.
+- Jadval: CSV, TSV, XLSX, ODS (faqat öqiş): ikki tomonga suriladi, birinçi qator tepada turadi, varaqlar pastda, qidiriş, katakni nusxalaş. Bezak, diagramma va rasm körsatilmaydi; formulaning saqlangan natijasi çiqadi.
+- Matn fayli (TXT, MD, LOG, JSON va boşqalar): PDF sahifalariga aylantirib oçiladi.
 - Matn: uzoq bosib so'z tanlaş, ikkala uçidagi tutqiçni sürib kengaytiriş; Nusxa, Hammasi, Ulaş. Nusxada qatorlar orasida probel, Enter esa faqat qator/abzas oxirida.
+- Ulaşiş (yuqori paneldagi tugma): PDF faylning özi (saqlanmagan belgilar bilan) yoki tanlangan sahifalar matni. Matnni [Sinov](https://github.com/INSHAAALLAHPROGRAMMIST/sinov) ilovasiga yuborib, test qilsa böladi.
 - Rasm: rasm ustida uzoq bosilsa, şu rasm tanlanadi (sahifa mazmunidagi rasmlarning joyi PdfBox bilan topiladi, Sumatra'dagi «Copy Image» kabi) va asl piksel o'lçamida PNG sifatida nusxalanadi yoki ulaşiladi. Çizma va jadval uçun «Rasm» vositasida soha qö'lda tanlanadi.
 - Havolalar: sayt havolalari brauzerda oçiladi (faqat http, https, mailto, tel); hujjat ichidagi havolalar sahifaga ötadi.
 - Taqdimot (ijro etiş): menyudan; to'liq ekran, sahifa ekranga siğadi, ekran öçmaydi. Almaştiriş: surib, ekranning çap üçdan birini (orqaga) yoki qolgan qismini (oldinga) bosib, hajm tugmalari yoki klikker bilan. Animatsiya va özgarişlar (PowerPoint effektlari) PDF'da yöq: har sahifa tayyor surat sifatida körsatiladi.

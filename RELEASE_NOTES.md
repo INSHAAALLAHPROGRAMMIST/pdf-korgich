@@ -1,7 +1,10 @@
 # PDF Körgiç: versiyalar tarixi
 
-## Keyingi versiya (sinovni kutmoqda)
+## v0.2.44 (pre-release, 2026-12-16)
 
+APK: [release sahifasi](https://github.com/INSHAAALLAHPROGRAMMIST/pdf-korgich/releases/tag/v0.2.44). CI testlari ötgan; bu versiyadagi yangiliklar telefonda hali keng sinalmagan.
+
+- **Ulaşiş tugmasi** (yuqori panelda): PDF faylning özini yoki tanlangan sahifalar matnini boşqa ilovaga yuboradi. Juda uzun matn .txt fayl bölib ketadi.
 - **Jadval fayllari:** CSV, TSV, XLSX va ODS faqat öqiş uçun oçiladi: ikki tomonga suriş, birinçi qator tepada, varaqlar, qidiriş, katakni nusxalaş. Çegara: varaqda 20 000 qator va 256 ustun.
 - **Matn fayllari** (TXT, MD, LOG, JSON, kod) PDF sahifalariga aylantirib oçiladi (600 KB gaça).
 - Eski `.xls`, `.doc`, hamda DOCX va PPTX oçilmaydi: ilova buni xabar bilan aytadi.
