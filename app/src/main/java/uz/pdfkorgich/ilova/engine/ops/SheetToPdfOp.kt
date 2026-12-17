@@ -116,7 +116,7 @@ object SheetToPdfOp : PdfOp<SheetToPdfParams> {
         val sheets = doc.sheets.filter { it.rows.any { r -> r.any { c -> c.isNotBlank() } } }
         if (sheets.isEmpty()) throw OpFail.BadInput("Jadval bö'ş")
         val total = sheets.sumOf { it.rows.size }
-        if (sheets.any { it.truncated } || total > MAX_ROWS) {
+        if (sheets.any { it.truncated } || total >= MAX_ROWS) {
             throw OpFail.TooBig("Jadval juda katta: $MAX_ROWS qatordan oşmasin")
         }
         var pages = 0

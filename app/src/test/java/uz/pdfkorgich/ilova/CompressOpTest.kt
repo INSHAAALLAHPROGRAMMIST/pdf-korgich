@@ -21,6 +21,7 @@ import org.junit.rules.TemporaryFolder
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
+import org.robolectric.annotation.GraphicsMode
 import uz.pdfkorgich.ilova.engine.ops.CompressLevel
 import uz.pdfkorgich.ilova.engine.ops.CompressOp
 import uz.pdfkorgich.ilova.engine.ops.CompressParams
@@ -34,6 +35,7 @@ import java.util.Random
 
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [34])
+@GraphicsMode(GraphicsMode.Mode.NATIVE)
 class CompressOpTest {
     @get:Rule
     val tmp = TemporaryFolder()
