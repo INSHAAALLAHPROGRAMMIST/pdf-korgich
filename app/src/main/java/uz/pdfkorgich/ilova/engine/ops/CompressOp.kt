@@ -51,6 +51,10 @@ object CompressOp : PdfOp<CompressParams> {
     /** Dekodlaşda xotira yetmasligi uçun yuqori çegara (ARGB_8888 da ~140 MB). */
     internal const val MAX_PIXELS = 36_000_000L
 
+    /** Sinov uçun: oxirgi rasm nima uçun tegilmagani. */
+    @Volatile
+    internal var lastWhy: String = ""
+
     private val SKIP_FILTERS = setOf("JBIG2Decode", "JPXDecode", "CCITTFaxDecode", "CCF")
 
     override fun run(
@@ -179,11 +183,11 @@ object CompressOp : PdfOp<CompressParams> {
             var out: Bitmap? = null
             try {
                 val stream = image.cosObject
-                if (!eligible(image, stream)) return null
+                if (!eligible(image, stream)) { lastWhy = "eligible=false"; return null }
                 val w = image.width
                 val h = image.height
                 val oldBytes = rawSize(stream)
-                if (oldBytes in 0 until MIN_BYTES) return null
+                if (oldBytes in 0 until MIN_BYTES) { lastWhy = "oldBytes=$oldBytes"; return null }
 
                 val scale = min(1.0, targetWidthPx.toDouble() / w)
                 val nw = max(1, (w * scale).roundToInt())
@@ -208,12 +212,12 @@ object CompressOp : PdfOp<CompressParams> {
                 // Bitmap shaffof deb çiqsa, JPEGFactory keraksiz SMask qö'şib qöyishi mumkin
                 fresh.cosObject.removeItem(COSName.SMASK)
                 val newBytes = rawSize(fresh.cosObject)
-                if (newBytes < 0 || (oldBytes >= 0 && newBytes >= oldBytes)) return null
+                if (newBytes < 0 || (oldBytes >= 0 && newBytes >= oldBytes)) { lastWhy = "old=$oldBytes new=$newBytes"; return null }
                 return fresh
             } catch (e: IOException) {
-                return null
+                lastWhy = "IO $e"; return null
             } catch (e: RuntimeException) {
-                return null
+                lastWhy = "RT $e"; return null
             } catch (e: OutOfMemoryError) {
                 return null
             } finally {

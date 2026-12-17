@@ -118,7 +118,7 @@ class CompressOpTest {
         val res = compress(src, CompressLevel.Strong)
         val out = res.files.single()
         assertEquals("kitob-siqilgan.pdf", out.name)
-        assertTrue("${out.length()} < ${src.length()} bölişi kerak", out.length() < src.length())
+        assertTrue("${out.length()} < ${src.length()} bölişi kerak; why=${CompressOp.lastWhy} note=${res.note}", out.length() < src.length())
         assertEquals(2, pageCount(out))
         assertEquals("Salom1", text(out, 1))
         assertEquals("Salom2", text(out, 2))
