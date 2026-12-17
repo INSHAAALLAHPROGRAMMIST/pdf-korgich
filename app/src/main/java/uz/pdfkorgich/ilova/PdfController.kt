@@ -504,7 +504,7 @@ class PdfController(app: Application) : AndroidViewModel(app) {
             val u = Uri.parse(s)
             val scheme = u.scheme?.lowercase()
             if (scheme !in setOf("http", "https", "mailto", "tel")) {
-                message = "Bu havola turi qö'llanmaydi"
+                message = "Bu havola turi qöllanmaydi"
                 return
             }
             try {
@@ -555,7 +555,8 @@ class PdfController(app: Application) : AndroidViewModel(app) {
                 throw e
             } catch (e: Throwable) {
                 // matn sahifasini oçib bölmadi: jim o'tkazib yubormay, sababini körsatamiz (aks holda "rasm tanlandi" bölib qoladi)
-                message = "Matnni oqib bölmadi: ${e.message ?: e.javaClass.simpleName}"
+                android.util.Log.w("pdfkorgich", "Matn sahifasi oçilmadi", e)
+                message = "Matnni oqib bölmadi"
                 null
             }
             if (r == null) {
@@ -902,7 +903,54 @@ class PdfController(app: Application) : AndroidViewModel(app) {
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Throwable) {
-                message = e.message ?: "Amal bajarilmadi"
+                // require(...) xabarlari (masalan, oxirgi sahifani öçirib bölmaydi) foydalanuvçi uçun yozilgan
+                message = if (e is IllegalArgumentException) e.message ?: "Amal bajarilmadi" else "Amal bajarilmadi. Qayta urining."
+                runCatching { if (!engine.isOpen) reload() }
+            } finally {
+                busy = false
+            }
+        }
+    }
+
+    /**
+     * Oçiq hujjatni asboblarga beradi: kutilayotgan belgi va çizmalar yoziladi, hujjat nusxasi [dst] ga qö'yiladi.
+     * Tayyor bölgach [done] hujjat paroli (yöq bölsa `null`) bilan çaqiriladi.
+     */
+    fun exportForTool(dst: File, done: (password: String?) -> Unit) {
+        if (!isOpen || busy || ocrProgress != null || cleanProgress != null) return
+        viewModelScope.launch {
+            busy = true
+            try {
+                commitEdits()
+                withContext(Dispatchers.IO) { work.copyTo(dst, overwrite = true) }
+                done(password)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Throwable) {
+                message = "Asboblarni oçib bölmadi"
+                runCatching { if (!engine.isOpen) reload() }
+            } finally {
+                busy = false
+            }
+        }
+    }
+
+    /**
+     * Asbob natijasini (PDF) oçiq hujjat örniga qöyadi: «Saqlaş» bosilgandagina faylga yoziladi.
+     * [newPassword] — natijada parol bölsa (Parol qöyiş asbobi), keyingi oçişlar uçun.
+     */
+    fun adoptResult(result: File, newPassword: String?) {
+        viewModelScope.launch {
+            busy = true
+            try {
+                withContext(Dispatchers.IO) { result.copyTo(tmp, overwrite = true) }
+                password = newPassword
+                transformWork { }
+                dirty = true
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Throwable) {
+                message = "Natijani oçib bölmadi"
                 runCatching { if (!engine.isOpen) reload() }
             } finally {
                 busy = false
@@ -934,7 +982,7 @@ class PdfController(app: Application) : AndroidViewModel(app) {
                 throw e
             } catch (e: Throwable) {
                 closeAfterSave = false
-                message = "Saqlab bölmadi: ${e.message ?: ""}".trim()
+                message = "Saqlab bölmadi. Boşqa joyga saqlab körin."
             } finally {
                 busy = false
             }
@@ -1038,8 +1086,8 @@ class PdfController(app: Application) : AndroidViewModel(app) {
                 }
                 val stopped = ocrStop
                 if (results.isEmpty()) {
-                    message = if (stopped) "To'xtatildi" else
-                        "Matn tanilmadi. Qö'lyozma OCR bilan tanilmaydi; bosma matn bölsa, boşqa til tanlab körin"
+                    message = if (stopped) "Töxtatildi" else
+                        "Matn tanilmadi. Qölyozma OCR bilan tanilmaydi; bosma matn bölsa, boşqa til tanlab körin"
                 } else {
                     ocrProgress = null
                     transformWork {
@@ -1057,13 +1105,16 @@ class PdfController(app: Application) : AndroidViewModel(app) {
                             "Pdfium: $n belgi, bosiş=$hit"
                         }.getOrElse { "Pdfium xatosi: ${it.message ?: it.javaClass.simpleName}" }
                     }
-                    message = "$wordCount ta so'z tanildi" + (if (dropped > 0) " ($dropped tasi ishonçsiz: tashlandi)" else "") + ". $probe" +
-                        " [${langs.joinToString("+")}]" + if (stopped) " (to'xtatildi)" else ""
+                    // texnik tafsilot foydalanuvçiga körsatilmaydi: faqat jurnalga
+                    android.util.Log.i("pdfkorgich", "OCR: $probe [${langs.joinToString("+")}]")
+                    message = "$wordCount ta söz tanildi" + (if (dropped > 0) " ($dropped tasi işonçsiz: tashlandi)" else "") +
+                        if (stopped) " (töxtatildi)" else ""
                 }
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Throwable) {
-                message = "OCR bajarilmadi: ${e.message ?: ""}".trim()
+                android.util.Log.w("pdfkorgich", "OCR bajarilmadi", e)
+                message = "OCR bajarilmadi. Qayta urining."
                 runCatching { if (!engine.isOpen) reload() }
             } finally {
                 ocrProgress = null
@@ -1150,7 +1201,7 @@ class PdfController(app: Application) : AndroidViewModel(app) {
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Throwable) {
-                message = "Tozalab bölmadi: ${e.message ?: ""}".trim()
+                message = "Tozalab bölmadi. Qayta urining."
                 runCatching { if (!engine.isOpen) reload() }
             } finally {
                 cleanProgress = null

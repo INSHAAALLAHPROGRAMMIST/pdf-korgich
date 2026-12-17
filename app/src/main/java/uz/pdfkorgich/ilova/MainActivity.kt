@@ -32,8 +32,32 @@ private val OPEN_TYPES = arrayOf(
     "application/vnd.ms-excel",
 )
 
+/** Asboblarga kiriş bölishi mumkin bölgan fayllar: PDF va rasmlar (jadval/matn asboblari özlari so'raydi). */
+private val TOOL_INPUT_TYPES = arrayOf("application/pdf", "image/jpeg", "image/png")
+
 class MainActivity : ComponentActivity() {
     private val vm: PdfController by viewModels()
+    private val tools: ToolsController by viewModels()
+
+    private val toolPickLauncher = registerForActivityResult(ActivityResultContracts.OpenMultipleDocuments()) { uris ->
+        tools.addUris(uris)
+    }
+
+    private val toolSavePdf = registerForActivityResult(ActivityResultContracts.CreateDocument("application/pdf")) { uri ->
+        if (uri != null) tools.saveTo(uri)
+    }
+    private val toolSaveZip = registerForActivityResult(ActivityResultContracts.CreateDocument("application/zip")) { uri ->
+        if (uri != null) tools.saveTo(uri)
+    }
+    private val toolSavePng = registerForActivityResult(ActivityResultContracts.CreateDocument("image/png")) { uri ->
+        if (uri != null) tools.saveTo(uri)
+    }
+    private val toolSaveJpg = registerForActivityResult(ActivityResultContracts.CreateDocument("image/jpeg")) { uri ->
+        if (uri != null) tools.saveTo(uri)
+    }
+    private val toolSaveAny = registerForActivityResult(ActivityResultContracts.CreateDocument("application/octet-stream")) { uri ->
+        if (uri != null) tools.saveTo(uri)
+    }
 
     private val openLauncher = registerForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         if (uri != null) {
@@ -57,6 +81,17 @@ class MainActivity : ComponentActivity() {
                     c = vm,
                     onOpen = { openLauncher.launch(OPEN_TYPES) },
                     onSaveAs = { suggested -> saveLauncher.launch(suggested) },
+                    tools = tools,
+                    onPickToolInputs = { toolPickLauncher.launch(TOOL_INPUT_TYPES) },
+                    onSaveToolResult = { name, mime ->
+                        when (mime) {
+                            "application/pdf" -> toolSavePdf.launch(name)
+                            "application/zip" -> toolSaveZip.launch(name)
+                            "image/png" -> toolSavePng.launch(name)
+                            "image/jpeg" -> toolSaveJpg.launch(name)
+                            else -> toolSaveAny.launch(name)
+                        }
+                    },
                 )
             }
         }

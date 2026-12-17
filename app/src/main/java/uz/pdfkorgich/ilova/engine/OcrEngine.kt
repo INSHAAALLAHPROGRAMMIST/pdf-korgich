@@ -18,7 +18,7 @@ class OcrEngine(private val context: Context) {
     data class Lang(val code: String, val label: String)
 
     private val known = listOf(
-        Lang("uzb", "O'zbek (lotin)"),
+        Lang("uzb", "Özbek (lotin)"),
         Lang("uzb_cyrl", "Ўзбек (кирилл)"),
         Lang("rus", "Rus"),
         Lang("eng", "Ingliz"),
@@ -38,7 +38,7 @@ class OcrEngine(private val context: Context) {
             if (f.length() == 0L) {
                 val tmp = File(dir, "$code.part")
                 context.assets.open("tessdata/$code.traineddata").use { i -> tmp.outputStream().use { i.copyTo(it, 64 * 1024) } }
-                if (!tmp.renameTo(f)) error("Til modelini ko'çirib bölmadi")
+                if (!tmp.renameTo(f)) error("Til modelini köçirib bölmadi")
             }
         }
         return root

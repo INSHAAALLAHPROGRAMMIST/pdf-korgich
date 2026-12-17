@@ -93,7 +93,7 @@ fun TableScreen(c: PdfController) {
 @Composable
 private fun Grid(c: PdfController, sheet: Sheet, index: Int) {
     if (sheet.rows.isEmpty()) {
-        Text("Bu varaq bö'ş", modifier = Modifier.padding(16.dp))
+        Text("Bu varaq böş", modifier = Modifier.padding(16.dp))
         return
     }
     val widths = remember(sheet) { columnWidths(sheet) }

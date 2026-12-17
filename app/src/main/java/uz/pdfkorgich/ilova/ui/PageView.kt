@@ -141,7 +141,7 @@ fun PageView(c: PdfController, index: Int, width: Dp) {
         if (image != null) {
             Image(
                 bitmap = image,
-                contentDescription = null,
+                contentDescription = "${index + 1}-sahifa, ${c.pageCount} dan",
                 modifier = Modifier.fillMaxSize(),
                 contentScale = ContentScale.FillBounds,
                 colorFilter = if (c.invert) ColorFilter.colorMatrix(INVERT) else null,
