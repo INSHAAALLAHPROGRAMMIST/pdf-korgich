@@ -29,13 +29,13 @@ enum class ToolId(
 
     PageNumbers("Sahifa raqamlari", "Sahifalarga raqam qöyadi", ToolGroup.Marks, implemented = true),
     Watermark("Suv belgisi", "Sahifalarga matn yoki rasm belgi qöyadi", ToolGroup.Marks, implemented = true),
-    Sign("Imzo", "Qöl bilan çizilgan imzoni sahifaga qöyadi", ToolGroup.Marks),
-    Annotate("Matn va eslatma", "Sahifaga matn yoki eslatma qöşadi", ToolGroup.Marks),
-    Redact("Qoraytiriş", "Maxfiy joyni qaytmas qilib qoraytiradi", ToolGroup.Marks),
+    Sign("Imzo", "Qöl bilan çizilgan imzoni sahifaga qöyadi", ToolGroup.Marks, implemented = true),
+    Annotate("Matn va eslatma", "Sahifaga matn yoki eslatma qöşadi", ToolGroup.Marks, implemented = true),
+    Redact("Qoraytiriş", "Maxfiy joyni qaytmas qilib qoraytiradi", ToolGroup.Marks, implemented = true),
 
-    Compress("Siqiş", "Fayl hajmini kamaytiradi", ToolGroup.Files),
-    Password("Parol", "Faylga parol qöyadi yoki parolini olib taşlaydi", ToolGroup.Files),
-    SheetToPdf("HTML va jadvaldan PDF", "HTML, CSV, XLSX faylni PDF qiladi", ToolGroup.Files),
+    Compress("Siqiş", "Fayl hajmini kamaytiradi", ToolGroup.Files, implemented = true),
+    Password("Parol", "Faylga parol qöyadi yoki parolini olib taşlaydi", ToolGroup.Files, implemented = true),
+    SheetToPdf("HTML va jadvaldan PDF", "HTML, CSV, XLSX faylni PDF qiladi", ToolGroup.Files, implemented = true),
     Compare("Soliştiriş", "Ikki PDF'ning matn farqini körsatadi", ToolGroup.Files),
     Repair("Tuzatiş", "Buzilgan PDF'ni tuzatib körish", ToolGroup.Files),
 }

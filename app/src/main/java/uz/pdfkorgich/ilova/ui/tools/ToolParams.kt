@@ -25,6 +25,12 @@ fun ToolSetup(t: ToolsController, id: ToolId, onPick: () -> Unit) {
         ToolId.Crop -> CropSetup(t, onPick)
         ToolId.PageNumbers -> PageMarksSetup(t, onPick, watermark = false)
         ToolId.Watermark -> PageMarksSetup(t, onPick, watermark = true)
+        ToolId.Password -> PasswordSetup(t, onPick)
+        ToolId.Compress -> CompressSetup(t, onPick)
+        ToolId.Sign -> SignSetup(t, onPick)
+        ToolId.Annotate -> AnnotateSetup(t, onPick)
+        ToolId.Redact -> RedactSetup(t, onPick)
+        ToolId.SheetToPdf -> SheetToPdfSetup(t, onPick)
         else -> NotReady()
     }
 }

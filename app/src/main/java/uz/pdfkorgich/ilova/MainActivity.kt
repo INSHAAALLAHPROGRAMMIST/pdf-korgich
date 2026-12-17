@@ -82,7 +82,7 @@ class MainActivity : ComponentActivity() {
                     onOpen = { openLauncher.launch(OPEN_TYPES) },
                     onSaveAs = { suggested -> saveLauncher.launch(suggested) },
                     tools = tools,
-                    onPickToolInputs = { toolPickLauncher.launch(TOOL_INPUT_TYPES) },
+                    onPickToolInputs = { toolPickLauncher.launch(if (tools.tool == ToolId.SheetToPdf) arrayOf("*/*") else TOOL_INPUT_TYPES) },
                     onSaveToolResult = { name, mime ->
                         when (mime) {
                             "application/pdf" -> toolSavePdf.launch(name)
