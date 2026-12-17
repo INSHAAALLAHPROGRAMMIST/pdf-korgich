@@ -90,7 +90,7 @@ class PageOrderOpTest {
             val s = PDFTextStripper()
             s.startPage = n
             s.endPage = n
-            s.getText(d).trim()
+            s.getText(d).replace(Regex("\\s+"), "")  // aylantirilgan sahifada harflar qatorlarga bölinadi
         }
     }
 
