@@ -63,6 +63,7 @@ class CompressOpTest {
         val px = IntArray(side * side) { 0xFF000000.toInt() or rnd.nextInt(0x1000000) }
         val bmp = Bitmap.createBitmap(side, side, Bitmap.Config.ARGB_8888)
         bmp.setPixels(px, 0, side, 0, 0, side, side)
+        bmp.setHasAlpha(false)
         try {
             PDDocument().use { d ->
                 val img = JPEGFactory.createFromImage(d, bmp, 0.95f)
