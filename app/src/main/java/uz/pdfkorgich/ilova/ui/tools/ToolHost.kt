@@ -105,6 +105,8 @@ fun ToolHost(
         }
     }
 
+    if (t.tool != null && t.phase == ToolPhase.Setup) InputPasswordDialog(t)
+
     if (showStop) {
         AlertDialog(
             onDismissRequest = { showStop = false },

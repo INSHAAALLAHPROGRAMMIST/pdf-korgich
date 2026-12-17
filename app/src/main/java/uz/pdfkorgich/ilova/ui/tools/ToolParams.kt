@@ -17,6 +17,14 @@ import uz.pdfkorgich.ilova.ToolsController
 @Composable
 fun ToolSetup(t: ToolsController, id: ToolId, onPick: () -> Unit) {
     when (id) {
+        ToolId.Merge -> MergeSetup(t, onPick)
+        ToolId.ImagesToPdf -> MergeSetup(t, onPick, imagesOnly = true)
+        ToolId.Split -> SplitSetup(t, onPick)
+        ToolId.PdfToImages -> PdfToImagesSetup(t, onPick)
+        ToolId.PageOrder -> PageOrderSetup(t, onPick)
+        ToolId.Crop -> CropSetup(t, onPick)
+        ToolId.PageNumbers -> PageMarksSetup(t, onPick, watermark = false)
+        ToolId.Watermark -> PageMarksSetup(t, onPick, watermark = true)
         else -> NotReady()
     }
 }

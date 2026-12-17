@@ -40,6 +40,7 @@ import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import uz.pdfkorgich.ilova.Problem
 import uz.pdfkorgich.ilova.ToolsController
 
 /** Uzoq amal ketayotganda ekran öçmasin (çiqib ketganda yoki tugaganda avtomatik qaytariladi). */
@@ -198,10 +199,18 @@ fun FileListEditor(t: ToolsController, modifier: Modifier = Modifier) {
             ) {
                 Column(Modifier.weight(1f)) {
                     Text(f.label, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    val problem = t.problems[f.file.path]
+                    val pages = t.info[f.file.path]
                     Text(
-                        Formatter.formatShortFileSize(ctx, f.file.length()),
+                        when {
+                            problem == Problem.Broken -> "Oçilmadi"
+                            problem != null -> "Parol kerak"
+                            pages == null -> Formatter.formatShortFileSize(ctx, f.file.length())
+                            pages.isImage -> "Rasm, " + Formatter.formatShortFileSize(ctx, f.file.length())
+                            else -> "${pages.pages} sahifa, " + Formatter.formatShortFileSize(ctx, f.file.length())
+                        },
                         style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        color = if (problem == Problem.Broken) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                 }
                 IconButton(onClick = { t.moveInput(i, -1) }, enabled = i > 0) {

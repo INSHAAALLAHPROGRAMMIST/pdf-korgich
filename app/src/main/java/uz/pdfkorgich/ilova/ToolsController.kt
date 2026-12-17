@@ -4,31 +4,49 @@ import android.app.Application
 import android.content.ClipData
 import android.content.Context
 import android.content.Intent
+import android.graphics.Bitmap
+import android.graphics.BitmapFactory
 import android.net.Uri
 import android.provider.OpenableColumns
+import android.util.LruCache
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateListOf
+import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.core.content.FileProvider
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
+import io.legere.pdfiumandroid.PdfPasswordException
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.asCoroutineDispatcher
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import uz.pdfkorgich.ilova.engine.ImagePdf
+import uz.pdfkorgich.ilova.engine.PageSize
+import uz.pdfkorgich.ilova.engine.PdfEngine
 import uz.pdfkorgich.ilova.engine.ops.OpContext
 import uz.pdfkorgich.ilova.engine.ops.OpFail
 import uz.pdfkorgich.ilova.engine.ops.OpFile
 import uz.pdfkorgich.ilova.engine.ops.OpFiles
 import uz.pdfkorgich.ilova.engine.ops.PdfOp
+import uz.pdfkorgich.ilova.engine.ops.PdfiumRenderer
 import uz.pdfkorgich.ilova.engine.ops.ProgressSink
 import java.io.File
 import java.io.IOException
+import java.util.concurrent.Executors
+import kotlin.math.roundToInt
 
 enum class ToolPhase { Setup, Running, Done, Failed }
+
+/** Kiriş faylning tekşirilgan holati: sahifalar soni va o'lçamlari ([isImage] — rasm, bitta sahifa deb sanaladi). */
+data class DocInfo(val pages: Int, val sizes: List<PageSize>, val isImage: Boolean = false)
+
+/** Kiriş faylni oçib bölmagan sabab. */
+enum class Problem { NeedPassword, WrongPassword, Broken }
 
 /**
  * «Asboblar» qatlamining holati. [PdfController] (oçiq hujjat) bilan bog'lanmagan: ikkalasini Compose qatlami
@@ -85,6 +103,120 @@ class ToolsController(app: Application) : AndroidViewModel(app) {
     private var job: Job? = null
     private var sink: Sink? = null
 
+    // ---------------------------------------------------------------- kiriş fayllarni tekşiriş va miniatyuralar
+
+    /** Fayl yo'li → tekşirilgan ma'lumot. */
+    val info = mutableStateMapOf<String, DocInfo>()
+
+    /** Fayl yo'li → oçilmaslik sababi. */
+    val problems = mutableStateMapOf<String, Problem>()
+
+    private val thumbThread = Executors.newSingleThreadExecutor { r ->
+        Thread(r, "tools-thumb").apply { isDaemon = true }
+    }
+    private val thumbDispatcher = thumbThread.asCoroutineDispatcher()
+    private val thumbEngine = PdfEngine(app)
+    private var thumbPath: String? = null
+    private var thumbPassword: String? = null
+    private val thumbCache = object : LruCache<String, Bitmap>(24 * 1024 * 1024) {
+        override fun sizeOf(key: String, value: Bitmap): Int = value.byteCount
+    }
+
+    /** Thumb oqimida çaqiriladi. */
+    private fun ensureThumbOpen(f: OpFile) {
+        if (thumbPath == f.file.path && thumbPassword == f.password && thumbEngine.isOpen) return
+        thumbPath = null
+        thumbEngine.open(f.file, f.password)
+        thumbPath = f.file.path
+        thumbPassword = f.password
+    }
+
+    /** Faylni tekşiradi: natija [info] yoki [problems] ga yoziladi. */
+    fun probe(f: OpFile) {
+        viewModelScope.launch {
+            val key = f.file.path
+            val result = withContext(thumbDispatcher) {
+                try {
+                    if (ImagePdf.isImage(f.file)) {
+                        DocInfo(1, emptyList(), true) to null
+                    } else {
+                        ensureThumbOpen(f)
+                        DocInfo(thumbEngine.pageCount, thumbEngine.sizes, false) to null
+                    }
+                } catch (e: Throwable) {
+                    thumbPath = null
+                    val pw = e is PdfPasswordException || e.message?.contains("password", ignoreCase = true) == true
+                    val why = when {
+                        pw && f.password == null -> Problem.NeedPassword
+                        pw -> Problem.WrongPassword
+                        else -> Problem.Broken
+                    }
+                    null to why
+                }
+            }
+            val (doc, why) = result
+            if (doc != null) {
+                info[key] = doc
+                problems.remove(key)
+            } else if (why != null) {
+                info.remove(key)
+                problems[key] = why
+            }
+        }
+    }
+
+    fun pagesOf(f: OpFile): Int? = info[f.file.path]?.pages
+
+    /** [page] (0 dan) sahifaning [widthPx] enli rasmi; oçilmasa `null`. Qaytgan bitmapni `recycle()` qilmang. */
+    suspend fun thumb(f: OpFile, page: Int, widthPx: Int): Bitmap? {
+        val key = "${f.file.path}:${f.file.lastModified()}:$page:$widthPx"
+        thumbCache.get(key)?.let { return it }
+        return withContext(thumbDispatcher) {
+            val cached = thumbCache.get(key)
+            if (cached != null) {
+                cached
+            } else {
+                val made: Bitmap? = try {
+                    if (ImagePdf.isImage(f.file)) {
+                        decodeThumb(f.file, widthPx)
+                    } else {
+                        ensureThumbOpen(f)
+                        val s = thumbEngine.sizes.getOrNull(page)
+                        if (s == null) {
+                            null
+                        } else {
+                            val h = (widthPx * s.h / s.w).roundToInt().coerceAtLeast(1)
+                            thumbEngine.render(page, widthPx, h)
+                        }
+                    }
+                } catch (e: Throwable) {
+                    null
+                }
+                if (made != null) thumbCache.put(key, made)
+                made
+            }
+        }
+    }
+
+    private fun decodeThumb(file: File, widthPx: Int): Bitmap? {
+        val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+        BitmapFactory.decodeFile(file.path, bounds)
+        if (bounds.outWidth <= 0) return null
+        var sample = 1
+        while (bounds.outWidth / (sample * 2) >= widthPx) sample *= 2
+        return BitmapFactory.decodeFile(file.path, BitmapFactory.Options().apply { inSampleSize = sample })
+    }
+
+    private fun resetProbes() {
+        info.clear()
+        problems.clear()
+        thumbCache.evictAll()
+        viewModelScope.launch(thumbDispatcher) {
+            runCatching { thumbEngine.close() }
+            thumbPath = null
+        }
+    }
+
     init {
         // oldingi ish qoldiqlari
         viewModelScope.launch(Dispatchers.IO) { files.cleanAll() }
@@ -98,6 +230,7 @@ class ToolsController(app: Application) : AndroidViewModel(app) {
         docInput = null
         inputs.clear()
         resetResult()
+        resetProbes()
         tool = null
         open = true
         viewModelScope.launch(Dispatchers.IO) { files.cleanAll() }
@@ -110,8 +243,10 @@ class ToolsController(app: Application) : AndroidViewModel(app) {
         inputs.clear()
         inputs.add(doc)
         resetResult()
+        resetProbes()
         tool = null
         open = true
+        probe(doc)
     }
 
     fun choose(id: ToolId) {
@@ -125,7 +260,11 @@ class ToolsController(app: Application) : AndroidViewModel(app) {
         stopRun()
         resetResult()
         inputs.clear()
-        docInput?.let { inputs.add(it) }
+        resetProbes()
+        docInput?.let {
+            inputs.add(it)
+            probe(it)
+        }
         tool = null
         viewModelScope.launch(Dispatchers.IO) { files.cleanOut() }
     }
@@ -139,6 +278,7 @@ class ToolsController(app: Application) : AndroidViewModel(app) {
         resetResult()
         inputs.clear()
         docInput = null
+        resetProbes()
         tool = null
         open = false
         if (!keepFiles) viewModelScope.launch(Dispatchers.IO) { files.cleanAll() }
@@ -185,6 +325,7 @@ class ToolsController(app: Application) : AndroidViewModel(app) {
                     list
                 }
                 inputs.addAll(added)
+                added.forEach { probe(it) }
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Throwable) {
@@ -221,7 +362,10 @@ class ToolsController(app: Application) : AndroidViewModel(app) {
     /** Fayl parolini almaştiradi (parol dialogidan keyin). Parol faqat xotirada. */
     fun setInputPassword(index: Int, password: String) {
         val f = inputs.getOrNull(index) ?: return
-        inputs[index] = f.copy(password = password)
+        val updated = f.copy(password = password)
+        inputs[index] = updated
+        problems.remove(f.file.path)
+        probe(updated)
     }
 
     // ---------------------------------------------------------------- ishga tuşiriş
@@ -265,7 +409,7 @@ class ToolsController(app: Application) : AndroidViewModel(app) {
                     val octx = OpContext(
                         tmpDir = files.tmpDir,
                         font = { ctx.assets.open("fonts/NotoSans-Regular.ttf") },
-                        renderer = null,
+                        newRenderer = { PdfiumRenderer(ctx) },
                     )
                     try {
                         op.run(list, params, files.outDir, octx, s)
@@ -388,6 +532,7 @@ class ToolsController(app: Application) : AndroidViewModel(app) {
 
     override fun onCleared() {
         stopRun()
+        runCatching { thumbEngine.close() }
         super.onCleared()
     }
 }

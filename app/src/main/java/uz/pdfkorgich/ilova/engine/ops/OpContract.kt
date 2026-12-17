@@ -25,7 +25,8 @@ class OpContext(
     val tmpDir: File,
     /** Noto Sans (kirill va ö ğ ş ç bor): matn çizadigan hamma asbob şuni ishlatadi. */
     val font: () -> InputStream,
-    val renderer: PageRenderer? = null,
+    /** Yangi (bö'ş) renderer. Har çaqiruv alohida hujjat uçun; ishlatib bölgach `close()` qilinadi. */
+    val newRenderer: () -> PageRenderer = { throw OpFail.Unsupported("Sahifani rasmga aylantirib bölmaydi") },
 )
 
 interface ProgressSink {

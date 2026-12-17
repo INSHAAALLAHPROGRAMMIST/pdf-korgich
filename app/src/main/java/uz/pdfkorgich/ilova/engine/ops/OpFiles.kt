@@ -2,7 +2,9 @@ package uz.pdfkorgich.ilova.engine.ops
 
 import com.tom_roush.pdfbox.io.MemoryUsageSetting
 import com.tom_roush.pdfbox.pdmodel.PDDocument
+import com.tom_roush.pdfbox.pdmodel.encryption.InvalidPasswordException
 import java.io.File
+import java.io.IOException
 import java.util.zip.ZipEntry
 import java.util.zip.ZipOutputStream
 
@@ -40,6 +42,27 @@ class OpFiles(val root: File) {
             tmpDir.mkdirs()
             val mem = MemoryUsageSetting.setupTempFileOnly().setTempDir(tmpDir)
             return PDDocument.load(file, password ?: "", mem)
+        }
+
+        /**
+         * [f] ni oçadi va xatolarni [OpFail] ga aylantiradi (parol kerak, parol noto'ğri, buzilgan).
+         * Hamma asbob hujjatni şu orqali oçadi.
+         */
+        fun open(f: OpFile, tmpDir: File): PDDocument = try {
+            loadDoc(f.file, f.password, tmpDir)
+        } catch (e: InvalidPasswordException) {
+            throw if (f.password.isNullOrEmpty()) OpFail.NeedPassword(f.label) else OpFail.WrongPassword(f.label)
+        } catch (e: IOException) {
+            throw OpFail.Broken(f.label)
+        }
+
+        /**
+         * Hujjatni [dst] ga yozadi. Kiriş parolli bölgan bölsa ham natija parolsiz bölishi uçun himoya olib taşlanadi
+         * (parol qö'yişni faqat «Parol» asbobi qiladi).
+         */
+        fun save(doc: PDDocument, dst: File) {
+            doc.isAllSecurityToBeRemoved = true
+            doc.save(dst)
         }
 
         /** Fayl nomidan xavfli belgilar olib taşlanadi; bö'ş qolsa «hujjat». */
