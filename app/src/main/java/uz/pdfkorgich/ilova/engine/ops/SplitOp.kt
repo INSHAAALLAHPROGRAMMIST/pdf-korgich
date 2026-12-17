@@ -45,7 +45,7 @@ object SplitOp : PdfOp<SplitParams> {
             } else {
                 val pages = params.ranges.flatMap { it.toList() }
                 val joined = params.ranges.joinToString("_") { PageRanges.label(it) }
-                (if (joined.length <= MAX_LABEL) joined else "ajratma") to pages
+                listOf((if (joined.length <= MAX_LABEL) joined else "ajratma") to pages)
             }
 
             val pageCount = jobs.sumOf { it.second.size }
