@@ -57,6 +57,7 @@ class MainActivity : ComponentActivity() {
     private val cameraLauncher = registerForActivityResult(ActivityResultContracts.TakePicture()) { ok ->
         val f = tools.cameraPending
         tools.cameraPending = null
+        getSharedPreferences("kamera", MODE_PRIVATE).edit().remove("kutilmoqda").apply()
         if (f != null && ok && f.length() > 0) {
             tools.ensureTool(ToolId.Scan)
             tools.addUris(listOf(Uri.fromFile(f)))
@@ -70,6 +71,8 @@ class MainActivity : ComponentActivity() {
     private fun takePhoto() {
         val f = tools.cameraTarget()
         tools.cameraPending = f
+        // Kamera oçiq payti tizim ilovani yopib yuborsa, natija qaytmaydi: yö'lni saqlab qöyamiz, keyingi oçilişda topamiz.
+        getSharedPreferences("kamera", MODE_PRIVATE).edit().putString("kutilmoqda", f.path).commit()
         try {
             cameraLauncher.launch(FileProvider.getUriForFile(this, "$packageName.files", f))
         } catch (e: Exception) {
@@ -121,7 +124,23 @@ class MainActivity : ComponentActivity() {
         enableEdgeToEdge()
         tools.onCamera = { takePhoto() }
         savedInstanceState?.getString("kamera")?.let { if (tools.cameraPending == null) tools.cameraPending = File(it) }
-        if (savedInstanceState == null) handleIntent(intent)
+        if (savedInstanceState == null) {
+            handleIntent(intent)
+            // Oldingi surat natijasi yö'qolgan bölsa (jarayon yopilgan): fayl bor bölsa, skanerga qö'shamiz.
+            val prefs = getSharedPreferences("kamera", MODE_PRIVATE)
+            val lost = prefs.getString("kutilmoqda", null)
+            if (lost != null) {
+                prefs.edit().remove("kutilmoqda").commit()
+                val lf = File(lost)
+                if (lf.exists() && lf.length() > 0) {
+                    tools.ensureTool(ToolId.Scan)
+                    tools.addUris(listOf(Uri.fromFile(lf)))
+                    tools.message = "Oxirgi surat topildi va skanerga qö'shildi"
+                } else {
+                    lf.delete()
+                }
+            }
+        }
         val crashFile = File(filesDir, App.CRASH_FILE)
         val lastCrash = runCatching { if (crashFile.exists()) crashFile.readText() else null }.getOrNull()
         setContent {
