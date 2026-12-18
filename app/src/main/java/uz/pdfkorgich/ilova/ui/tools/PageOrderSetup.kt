@@ -3,7 +3,7 @@ package uz.pdfkorgich.ilova.ui.tools
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.gestures.detectDragGesturesAfterLongPress
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -15,14 +15,25 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.grid.GridCells
+import androidx.compose.foundation.lazy.grid.LazyGridItemInfo
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.itemsIndexed
+import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Check
+import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.Delete
+import androidx.compose.material.icons.filled.Lock
+import androidx.compose.material.icons.filled.Refresh
+import androidx.compose.material.icons.filled.Warning
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
@@ -33,53 +44,102 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
 import androidx.compose.runtime.saveable.Saver
 import androidx.compose.runtime.saveable.rememberSaveable
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.clipToBounds
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.semantics.CustomAccessibilityAction
+import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.customActions
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import kotlinx.coroutines.launch
+import uz.pdfkorgich.ilova.Problem
 import uz.pdfkorgich.ilova.ToolsController
 import uz.pdfkorgich.ilova.engine.ops.OpFile
 import uz.pdfkorgich.ilova.engine.ops.PageItem
 import uz.pdfkorgich.ilova.engine.ops.PageOrderOp
 import uz.pdfkorgich.ilova.engine.ops.PageOrderParams
 
-/** Ish holati: yangi tartibdagi sahifalar va tanlanganlar. Hamma amal bitta qadam «Qaytar» bilan bekor qilinadi. */
+/**
+ * Ish holati: yangi tartibdagi sahifalar va tanlanganlar. Har bir amal tarixga yoziladi, «Qaytar» ketma-ket
+ * bekor qiladi; «Asl holat» hammasini boşiga qaytaradi (u ham «Qaytar» bilan bekor qilinadi).
+ */
 private class OrderState {
-    /** [id] — özgarmas kalit (takrorlangan nusxa yangi [id] oladi); [source] — asl sahifa (0 dan); [rot] — aylantiriş. */
-    data class Slot(val id: Int, val source: Int, val rot: Int)
+    /**
+     * [id] — özgarmas kalit (nusxa yangi [id] oladi, nusxaning [id] si asl sahifalar sonidan katta);
+     * [source] — asl sahifa (0 dan); [rot] — aylantiriş; [gone] — natijadan öçirilgan (grid'da xira körinadi).
+     */
+    data class Slot(val id: Int, val source: Int, val rot: Int, val gone: Boolean = false)
 
     val slots = mutableStateListOf<Slot>()
     val selected = mutableStateListOf<Int>()
+    val history = mutableStateListOf<List<Slot>>()
     var nextId = 0
 
-    /** Oxirgi özgarişdan oldingi holat (saqlanmaydi). */
-    var undo by mutableStateOf<List<Slot>?>(null)
+    val canUndo: Boolean get() = history.isNotEmpty()
+
+    /** Hozir surilayotgan sahifa ([Slot.id]); surilmasa `null`. */
+    var draggingId by mutableStateOf<Int?>(null)
+    private var dragStart: List<Slot>? = null
+
+    fun beginDrag(id: Int) {
+        dragStart = slots.toList()
+        draggingId = id
+    }
+
+    /** Surilayotgan sahifani [to] ö'rniga qö'yadi (tarixga yozilmaydi: ö'zi suriliş tugaganda bitta qadam bö'ladi). */
+    fun moveTo(id: Int, to: Int) {
+        val from = slots.indexOfFirst { it.id == id }
+        if (from < 0 || from == to || to !in slots.indices) return
+        val s = slots.removeAt(from)
+        slots.add(to, s)
+    }
+
+    fun endDrag() {
+        val start = dragStart
+        dragStart = null
+        draggingId = null
+        if (start != null && start != slots.toList()) {
+            history.add(start)
+            if (history.size > 50) history.removeAt(0)
+        }
+    }
 
     fun fill(total: Int) {
         slots.clear()
         selected.clear()
-        undo = null
-        repeat(total) { slots.add(Slot(nextId++, it, 0)) }
+        history.clear()
+        repeat(total) { slots.add(Slot(nextId++, it, 0, false)) }
     }
 
+    fun keptCount(): Int = slots.count { !it.gone }
+
     fun changed(total: Int): Boolean =
-        slots.size != total || slots.indices.any { slots[it].source != it || slots[it].rot != 0 }
+        slots.size != total || slots.indices.any { slots[it].source != it || slots[it].rot != 0 || slots[it].gone }
 
     private fun commit(list: List<Slot>) {
-        undo = slots.toList()
+        history.add(slots.toList())
+        if (history.size > 50) history.removeAt(0)
         slots.clear()
         slots.addAll(list)
     }
@@ -140,37 +200,43 @@ private class OrderState {
         commit(slots.map { if (it.id in ids) it.copy(rot = (it.rot + 90) % 360) else it })
     }
 
+    /** Öçirilgan sahifaning nusxasi olinmaydi. */
     fun duplicate(ids: Set<Int>) {
-        if (slots.none { it.id in ids }) return
+        if (slots.none { it.id in ids && !it.gone }) return
         val list = ArrayList<Slot>()
         for (s in slots) {
             list.add(s)
-            if (s.id in ids) list.add(s.copy(id = nextId++))
+            if (s.id in ids && !s.gone) list.add(s.copy(id = nextId++))
         }
         commit(list)
     }
 
-    /** Hammasi öçib ketadigan bölsa `false` (hiç narsa özgarmaydi). */
-    fun delete(ids: Set<Int>): Boolean {
-        val list = slots.filter { it.id !in ids }
-        if (list.isEmpty()) return false
-        if (list.size == slots.size) return true
-        commit(list)
-        selected.removeAll(ids)
-        return true
+    /** Hammasi öçirilgan bölsa — tiklaydi, aks holda öçiradi (sahifa ro'yxatda qoladi, xira körinadi). */
+    fun toggleGone(ids: Set<Int>) {
+        val targets = slots.filter { it.id in ids }
+        if (targets.isEmpty()) return
+        val restore = targets.all { it.gone }
+        commit(slots.map { if (it.id in ids) it.copy(gone = !restore) else it })
     }
 
     fun undoLast() {
-        val prev = undo ?: return
+        if (history.isEmpty()) return
+        val prev = history.removeAt(history.size - 1)
         slots.clear()
         slots.addAll(prev)
         val alive = prev.map { it.id }.toSet()
         selected.removeAll { it !in alive }
-        undo = null
+    }
+
+    fun resetAll(total: Int) {
+        val fresh = List(total) { Slot(it, it, 0, false) }
+        if (fresh == slots.toList()) return
+        commit(fresh)
+        selected.clear()
     }
 
     companion object {
-        /** `[nextId, n, (id, source, rot) * n, tanlangan id'lar...]`. */
+        /** `[nextId, n, (id, source, rot, gone) * n, tanlangan id'lar...]` (tarix saqlanmaydi). */
         val saver: Saver<OrderState, ArrayList<Int>> = Saver(
             save = { s ->
                 val out = ArrayList<Int>()
@@ -180,6 +246,7 @@ private class OrderState {
                     out.add(slot.id)
                     out.add(slot.source)
                     out.add(slot.rot)
+                    out.add(if (slot.gone) 1 else 0)
                 }
                 out.addAll(s.selected)
                 out
@@ -189,24 +256,32 @@ private class OrderState {
                 s.nextId = l[0]
                 val n = l[1]
                 for (i in 0 until n) {
-                    val o = 2 + i * 3
-                    s.slots.add(Slot(l[o], l[o + 1], l[o + 2]))
+                    val o = 2 + i * 4
+                    s.slots.add(Slot(l[o], l[o + 1], l[o + 2], l[o + 3] == 1))
                 }
-                for (i in (2 + n * 3) until l.size) s.selected.add(l[i])
+                for (i in (2 + n * 4) until l.size) s.selected.add(l[i])
                 s
             },
         )
     }
 }
 
-/** «Sahifalar tartibi» sozlama ekrani: sahifalar to'ri, tanlab siljitiş / aylantiriş / öçiriş / takrorlaş. */
+/**
+ * «Sahifalar tartibi» sozlama ekrani. Tepada natija sarlavhasi va tanlaş qatori, ortada sahifalar to'ri,
+ * tanlanganda amallar paneli, pastda «Qöllaş».
+ */
 @Composable
 fun PageOrderSetup(t: ToolsController, onPick: () -> Unit) {
     val file = t.inputs.firstOrNull()
     if (file == null) {
-        Column(Modifier.fillMaxSize().padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            PickButton("PDF tanla", onPick)
-        }
+        NoticeScreen(
+            text = "PDF tanlanmagan. Sahifalarini qayta tartiblaş uçun fayl tanlang.",
+            icon = null,
+            loading = false,
+            pickLabel = "PDF tanla",
+            primary = true,
+            onPick = onPick,
+        )
         return
     }
     val key = file.file.path
@@ -214,29 +289,96 @@ fun PageOrderSetup(t: ToolsController, onPick: () -> Unit) {
     val total = t.pagesOf(file)
     val isImage = t.info[key]?.isImage == true
     when {
-        problem != null -> NoticeText("Fayl oçilmadi. Parolni kiriting yoki boşqa fayl tanlang.", onPick)
-        isImage -> NoticeText("Bu asbob faqat PDF uçun. Rasmlarni «Birlaştiriş» orqali PDF qiling.", onPick)
-        total == null -> NoticeText("Tekşirilmoqda…", null)
-        total < 1 -> NoticeText("Hujjatda sahifa yöq.", onPick)
+        problem == Problem.Broken -> NoticeScreen(
+            text = "Fayl buzilgan yoki oçilmadi. Boşqa fayl tanlang.",
+            icon = Icons.Default.Warning,
+            loading = false,
+            pickLabel = "Boşqa fayl tanla",
+            primary = false,
+            onPick = onPick,
+        )
+        problem != null -> NoticeScreen(
+            text = "Fayl parolli. Parolni so'ralgan oynada kiriting yoki boşqa fayl tanlang.",
+            icon = Icons.Default.Lock,
+            loading = false,
+            pickLabel = "Boşqa fayl tanla",
+            primary = false,
+            onPick = onPick,
+        )
+        isImage -> NoticeScreen(
+            text = "Bu asbob faqat PDF uçun. Rasmlarni «Birlaştiriş» orqali PDF qiling.",
+            icon = Icons.Default.Warning,
+            loading = false,
+            pickLabel = "Boşqa fayl tanla",
+            primary = false,
+            onPick = onPick,
+        )
+        total == null -> NoticeScreen(
+            text = "Sahifalar yuklanmoqda…",
+            icon = null,
+            loading = true,
+            pickLabel = "",
+            primary = false,
+            onPick = null,
+        )
+        total < 1 -> NoticeScreen(
+            text = "Hujjatda sahifa yöq. Boşqa fayl tanlang.",
+            icon = Icons.Default.Warning,
+            loading = false,
+            pickLabel = "Boşqa fayl tanla",
+            primary = false,
+            onPick = onPick,
+        )
         else -> PageOrderEditor(t, file, total)
     }
 }
 
-/** Holat xabari: [onPick] bölsa, pastida «Boşqa fayl tanla» tugmasi çiqadi. */
+/** Holat ekrani (fayl yöq / yuklanmoqda / xato / parol). [onPick] bölsa, tagida fayl tanlaş tugmasi çiqadi. */
 @Composable
-private fun NoticeText(text: String, onPick: (() -> Unit)?) {
+private fun NoticeScreen(
+    text: String,
+    icon: ImageVector?,
+    loading: Boolean,
+    pickLabel: String,
+    primary: Boolean,
+    onPick: (() -> Unit)?,
+) {
     Column(
-        Modifier.fillMaxSize().padding(24.dp),
+        Modifier
+            .fillMaxSize()
+            .verticalScroll(rememberScrollState())
+            .padding(24.dp),
         verticalArrangement = Arrangement.spacedBy(16.dp, Alignment.CenterVertically),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
-        Text(text, style = MaterialTheme.typography.bodyLarge, textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth())
+        if (loading) {
+            CircularProgressIndicator()
+        } else if (icon != null) {
+            Icon(
+                icon,
+                contentDescription = null,
+                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.size(40.dp),
+            )
+        }
+        Text(
+            text,
+            style = MaterialTheme.typography.bodyLarge,
+            textAlign = TextAlign.Center,
+            modifier = Modifier
+                .fillMaxWidth()
+                .semantics { liveRegion = LiveRegionMode.Polite },
+        )
         if (onPick != null) {
-            OutlinedButton(
-                onClick = onPick,
-                shape = RoundedCornerShape(16.dp),
-                modifier = Modifier.heightIn(min = 48.dp),
-            ) { Text("Boşqa fayl tanla") }
+            if (primary) {
+                PickButton(pickLabel, onPick)
+            } else {
+                OutlinedButton(
+                    onClick = onPick,
+                    shape = RoundedCornerShape(16.dp),
+                    modifier = Modifier.heightIn(min = 48.dp),
+                ) { Text(pickLabel, textAlign = TextAlign.Center) }
+            }
         }
     }
 }
@@ -247,13 +389,54 @@ private fun PageOrderEditor(t: ToolsController, file: OpFile, total: Int) {
         OrderState().also { it.fill(total) }
     }
     val changed = st.changed(total)
+    val kept = st.keptCount()
     val chosen = st.selected.toSet()
+    val gridState = rememberLazyGridState()
+    val scope = rememberCoroutineScope()
+    val haptic = LocalHapticFeedback.current
+
+    fun itemAt(x: Float, y: Float): LazyGridItemInfo? = gridState.layoutInfo.visibleItemsInfo.firstOrNull {
+        x >= it.offset.x && x < it.offset.x + it.size.width && y >= it.offset.y && y < it.offset.y + it.size.height
+    }
 
     Column(Modifier.fillMaxSize()) {
+        OrderHeader(st, total, kept, changed)
         LazyVerticalGrid(
+            state = gridState,
             columns = GridCells.Adaptive(104.dp),
-            modifier = Modifier.weight(1f).fillMaxWidth(),
-            contentPadding = PaddingValues(12.dp),
+            modifier = Modifier
+                .weight(1f)
+                .fillMaxWidth()
+                .pointerInput(st) {
+                    // Bosib turib suriş: sahifa barmoq ostidagi katakçaning ö'rniga ö'tadi.
+                    detectDragGesturesAfterLongPress(
+                        onDragStart = { pos ->
+                            val hit = itemAt(pos.x, pos.y)
+                            val id = hit?.key as? Int
+                            if (id != null) {
+                                st.beginDrag(id)
+                                haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                            }
+                        },
+                        onDrag = { change, _ ->
+                            change.consume()
+                            val id = st.draggingId
+                            if (id != null) {
+                                val hit = itemAt(change.position.x, change.position.y)
+                                if (hit != null && (hit.key as? Int) != id) st.moveTo(id, hit.index)
+                                val edge = 80f
+                                if (change.position.y < edge) {
+                                    scope.launch { gridState.scrollBy(-24f) }
+                                } else if (change.position.y > size.height - edge) {
+                                    scope.launch { gridState.scrollBy(24f) }
+                                }
+                            }
+                        },
+                        onDragEnd = { st.endDrag() },
+                        onDragCancel = { st.endDrag() },
+                    )
+                },
+            contentPadding = PaddingValues(start = 12.dp, end = 12.dp, top = 4.dp, bottom = 12.dp),
             horizontalArrangement = Arrangement.spacedBy(8.dp),
             verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
@@ -263,48 +446,125 @@ private fun PageOrderEditor(t: ToolsController, file: OpFile, total: Int) {
                     file = file,
                     slot = slot,
                     position = index + 1,
+                    isCopy = slot.id >= total,
                     selected = slot.id in chosen,
+                    dragging = st.draggingId == slot.id,
                     st = st,
                     modifier = Modifier.animateItem(),
-                    onDeleteBlocked = { t.message = "Kamida bitta sahifa qolişi kerak" },
                 )
             }
         }
-        ActionPanel(st, changed, onApply = {
-            t.run(PageOrderOp, PageOrderParams(st.slots.map { PageItem(it.source, it.rot) }))
-        }, onDeleteBlocked = { t.message = "Kamida bitta sahifa qolişi kerak" })
+        if (chosen.isNotEmpty()) {
+            SelectionActions(st, chosen)
+        }
+        StartBar(
+            label = "Qöllaş",
+            enabled = changed && kept > 0,
+            reason = if (kept == 0) "Kamida bitta sahifa qolişi kerak" else "Özgariş yöq",
+            onClick = {
+                t.run(
+                    PageOrderOp,
+                    PageOrderParams(st.slots.filter { !it.gone }.map { PageItem(it.source, it.rot) }),
+                )
+            },
+        )
     }
 }
 
+/** Tepa qator: natija soni, «Qaytar» / «Asl holat»; ikkinçi qator: tanlangan soni va «Hammasi» / «Bekor». */
+@Composable
+private fun OrderHeader(st: OrderState, total: Int, kept: Int, changed: Boolean) {
+    val gone = st.slots.size - kept
+    val count = st.selected.size
+    Column(Modifier.fillMaxWidth().padding(start = 16.dp, end = 8.dp, top = 4.dp)) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Column(Modifier.weight(1f)) {
+                Text(
+                    "Natijada $kept sahifa",
+                    style = MaterialTheme.typography.titleMedium,
+                    modifier = Modifier.semantics { heading() },
+                )
+                if (gone > 0) {
+                    Text(
+                        "$gone ta sahifa öçirilgan",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+            }
+            TextButton(
+                onClick = { st.undoLast() },
+                enabled = st.canUndo,
+                modifier = Modifier.heightIn(min = 48.dp),
+            ) { Text("Qaytar") }
+            TextButton(
+                onClick = { st.resetAll(total) },
+                enabled = changed,
+                modifier = Modifier.heightIn(min = 48.dp),
+            ) { Text("Asl holat") }
+        }
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text(
+                if (count > 0) "$count ta tanlandi" else "Bosib tanlang, bosib turib suring",
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier
+                    .weight(1f)
+                    .semantics { liveRegion = LiveRegionMode.Polite },
+            )
+            TextButton(
+                onClick = { st.selectAll() },
+                enabled = count < st.slots.size,
+                modifier = Modifier.heightIn(min = 48.dp),
+            ) { Text("Hammasi") }
+            TextButton(
+                onClick = { st.selected.clear() },
+                enabled = count > 0,
+                modifier = Modifier.heightIn(min = 48.dp),
+            ) { Text("Bekor") }
+        }
+    }
+}
+
+/** Sahifa katakçasi: thumbnail (oq), asl raqam, holat belgilari (aylantirilgan, öçirilgan, nusxa), tanlanganlik. */
 @Composable
 private fun PageCell(
     t: ToolsController,
     file: OpFile,
     slot: OrderState.Slot,
     position: Int,
+    isCopy: Boolean,
     selected: Boolean,
+    dragging: Boolean,
     st: OrderState,
     modifier: Modifier,
-    onDeleteBlocked: () -> Unit,
 ) {
     val one = setOf(slot.id)
     val rotated = slot.rot != 0
+    val gone = slot.gone
+    val shape = RoundedCornerShape(12.dp)
     val desc = buildString {
-        append("$position-sahifa")
-        if (slot.source + 1 != position) append(", asl ${slot.source + 1}-sahifa")
+        append("$position-örinda, asl ${slot.source + 1}-sahifa")
+        if (isCopy) append(", nusxa")
         if (rotated) append(", ${slot.rot} daraja aylantirilgan")
+        if (gone) append(", natijadan öçirilgan")
     }
     val borderColor = if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outlineVariant
+    val lineColor = MaterialTheme.colorScheme.error
     Box(
         modifier
-            .height(144.dp)
-            .clipToBounds()
-            .border(if (selected) 3.dp else 1.dp, borderColor, RoundedCornerShape(12.dp))
+            .height(152.dp)
+            .graphicsLayer {
+                val k = if (dragging) 1.08f else 1f
+                scaleX = k
+                scaleY = k
+            }
+            .clip(shape)
             .background(
                 if (selected) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceContainerLow,
-                RoundedCornerShape(12.dp),
+                shape,
             )
-            .clip(RoundedCornerShape(12.dp))
+            .border(if (selected) 3.dp else 1.dp, borderColor, shape)
             .clickable(onClickLabel = if (selected) "Tanlovni bekor qil" else "Tanla") { st.toggle(slot.id) }
             .semantics(mergeDescendants = true) {
                 contentDescription = desc
@@ -313,12 +573,11 @@ private fun PageCell(
                 customActions = listOf(
                     CustomAccessibilityAction("Oldinga siljit") { st.earlier(one); true },
                     CustomAccessibilityAction("Orqaga siljit") { st.later(one); true },
+                    CustomAccessibilityAction("Boşiga siljit") { st.toStart(one); true },
+                    CustomAccessibilityAction("Oxiriga siljit") { st.toEnd(one); true },
                     CustomAccessibilityAction("Aylantir") { st.rotate(one); true },
-                    CustomAccessibilityAction("Takrorla") { st.duplicate(one); true },
-                    CustomAccessibilityAction("Öçir") {
-                        if (!st.delete(one)) onDeleteBlocked()
-                        true
-                    },
+                    CustomAccessibilityAction("Nusxa qö'sh") { st.duplicate(one); true },
+                    CustomAccessibilityAction(if (gone) "Tikla" else "Öçir") { st.toggleGone(one); true },
                 )
             },
         contentAlignment = Alignment.Center,
@@ -328,17 +587,42 @@ private fun PageCell(
             t = t,
             file = file,
             page = slot.source,
-            width = 76.dp,
-            modifier = Modifier.graphicsLayer {
-                rotationZ = slot.rot.toFloat()
-                val k = if (odd) 0.85f else 1f
-                scaleX = k
-                scaleY = k
-            },
+            width = 84.dp,
+            modifier = Modifier
+                .alpha(if (gone) 0.35f else 1f)
+                .graphicsLayer {
+                    rotationZ = slot.rot.toFloat()
+                    val k = if (odd) 0.8f else 1f
+                    scaleX = k
+                    scaleY = k
+                },
         )
-        // sahifa raqami (pastki çap)
+        if (gone) {
+            Box(
+                Modifier
+                    .matchParentSize()
+                    .drawBehind {
+                        drawLine(
+                            color = lineColor,
+                            start = Offset(0f, size.height),
+                            end = Offset(size.width, 0f),
+                            strokeWidth = 3.dp.toPx(),
+                        )
+                    },
+            )
+            Text(
+                "Öçirilgan",
+                style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.onErrorContainer,
+                modifier = Modifier
+                    .align(Alignment.Center)
+                    .background(MaterialTheme.colorScheme.errorContainer, RoundedCornerShape(4.dp))
+                    .padding(horizontal = 6.dp, vertical = 2.dp),
+            )
+        }
+        // asl sahifa raqami (pastki çap)
         Text(
-            "$position",
+            "${slot.source + 1}",
             style = MaterialTheme.typography.labelMedium,
             color = MaterialTheme.colorScheme.inverseOnSurface,
             modifier = Modifier
@@ -347,17 +631,40 @@ private fun PageCell(
                 .background(MaterialTheme.colorScheme.inverseSurface, RoundedCornerShape(4.dp))
                 .padding(horizontal = 6.dp, vertical = 2.dp),
         )
-        if (rotated) {
+        if (isCopy) {
             Text(
-                "${slot.rot}°",
+                "Nusxa",
                 style = MaterialTheme.typography.labelSmall,
-                color = MaterialTheme.colorScheme.onSecondaryContainer,
+                color = MaterialTheme.colorScheme.onTertiaryContainer,
                 modifier = Modifier
                     .align(Alignment.BottomEnd)
                     .padding(4.dp)
-                    .background(MaterialTheme.colorScheme.secondaryContainer, RoundedCornerShape(4.dp))
+                    .background(MaterialTheme.colorScheme.tertiaryContainer, RoundedCornerShape(4.dp))
                     .padding(horizontal = 4.dp, vertical = 2.dp),
             )
+        }
+        if (rotated) {
+            Row(
+                Modifier
+                    .align(Alignment.TopStart)
+                    .padding(4.dp)
+                    .background(MaterialTheme.colorScheme.secondaryContainer, RoundedCornerShape(4.dp))
+                    .padding(horizontal = 4.dp, vertical = 2.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Icon(
+                    Icons.Default.Refresh,
+                    contentDescription = null,
+                    tint = MaterialTheme.colorScheme.onSecondaryContainer,
+                    modifier = Modifier.size(12.dp),
+                )
+                Text(
+                    "${slot.rot}°",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSecondaryContainer,
+                    modifier = Modifier.padding(start = 2.dp),
+                )
+            }
         }
         if (selected) {
             Box(
@@ -379,49 +686,46 @@ private fun PageCell(
     }
 }
 
+/** Tanlangan sahifalar uçun amallar paneli (faqat tanlov bölganda): ikonka + matn, har biri ≥48dp. */
 @Composable
-private fun ActionPanel(
-    st: OrderState,
-    changed: Boolean,
-    onApply: () -> Unit,
-    onDeleteBlocked: () -> Unit,
-) {
-    val ids = st.selected.toSet()
-    val any = ids.isNotEmpty()
+private fun SelectionActions(st: OrderState, ids: Set<Int>) {
+    val allGone = st.slots.filter { it.id in ids }.let { sel -> sel.isNotEmpty() && sel.all { it.gone } }
     Surface(tonalElevation = 3.dp, modifier = Modifier.fillMaxWidth()) {
-        Column {
-            Row(
-                Modifier.fillMaxWidth().padding(start = 16.dp, end = 8.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Text(
-                    if (any) "${ids.size} tanlandi" else "Sahifani bosib tanlang. Natijada ${st.slots.size} sahifa.",
-                    style = MaterialTheme.typography.bodyMedium,
-                    modifier = Modifier.weight(1f),
-                )
-                TextButton(onClick = { st.undoLast() }, enabled = st.undo != null, modifier = Modifier.heightIn(min = 48.dp)) {
-                    Text("Qaytar")
-                }
-            }
-            Row(
-                Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 8.dp),
-                horizontalArrangement = Arrangement.spacedBy(4.dp),
-            ) {
-                TextButton(onClick = { st.selectAll() }, modifier = Modifier.heightIn(min = 48.dp)) { Text("Hammasi") }
-                TextButton(onClick = { st.selected.clear() }, enabled = any, modifier = Modifier.heightIn(min = 48.dp)) { Text("Bekor") }
-                TextButton(onClick = { st.toStart(ids) }, enabled = any, modifier = Modifier.heightIn(min = 48.dp)) { Text("Boşiga") }
-                TextButton(onClick = { st.earlier(ids) }, enabled = any, modifier = Modifier.heightIn(min = 48.dp)) { Text("Oldinga") }
-                TextButton(onClick = { st.later(ids) }, enabled = any, modifier = Modifier.heightIn(min = 48.dp)) { Text("Orqaga") }
-                TextButton(onClick = { st.toEnd(ids) }, enabled = any, modifier = Modifier.heightIn(min = 48.dp)) { Text("Oxiriga") }
-                TextButton(onClick = { st.rotate(ids) }, enabled = any, modifier = Modifier.heightIn(min = 48.dp)) { Text("Aylantir") }
-                TextButton(onClick = { st.duplicate(ids) }, enabled = any, modifier = Modifier.heightIn(min = 48.dp)) { Text("Takrorla") }
-                TextButton(
-                    onClick = { if (!st.delete(ids)) onDeleteBlocked() },
-                    enabled = any,
-                    modifier = Modifier.heightIn(min = 48.dp),
-                ) { Text("Öçir") }
-            }
-            StartBar("Qöllaş", changed, "Özgariş yöq", onApply)
+        Row(
+            Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 8.dp, vertical = 4.dp),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            ActionItem(Icons.Default.Refresh, "Aylantir", Modifier.weight(1f)) { st.rotate(ids) }
+            ActionItem(Icons.Default.Add, "Nusxa", Modifier.weight(1f)) { st.duplicate(ids) }
+            ActionItem(
+                if (allGone) Icons.Default.Check else Icons.Default.Delete,
+                if (allGone) "Tikla" else "Öçir",
+                Modifier.weight(1f),
+            ) { st.toggleGone(ids) }
         }
+    }
+}
+
+@Composable
+private fun ActionItem(icon: ImageVector, label: String, modifier: Modifier, onClick: () -> Unit) {
+    Column(
+        modifier
+            .heightIn(min = 56.dp)
+            .clip(RoundedCornerShape(12.dp))
+            .clickable(role = Role.Button, onClick = onClick)
+            .padding(vertical = 6.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.Center,
+    ) {
+        Icon(icon, contentDescription = null, modifier = Modifier.size(24.dp))
+        Text(
+            label,
+            style = MaterialTheme.typography.labelMedium,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+            textAlign = TextAlign.Center,
+        )
     }
 }
