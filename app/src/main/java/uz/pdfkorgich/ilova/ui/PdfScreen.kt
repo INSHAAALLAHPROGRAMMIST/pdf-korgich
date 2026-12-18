@@ -32,6 +32,9 @@ import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.toggleable
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardActions
@@ -43,7 +46,10 @@ import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Share
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Checkbox
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -93,12 +99,14 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.input.VisualTransformation
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.delay
@@ -267,13 +275,16 @@ fun PdfApp(
         val page = listState.firstVisibleItemIndex
         AlertDialog(
             onDismissRequest = { showDelete = false },
-            title = { Text("Sahifani öçirişmi?") },
+            title = { Text("Sahifa öçirilsinmi?") },
             text = { Text("${page + 1}-sahifa hujjatdan öçiriladi. Natija «Saqlaş» bosilgandagina faylga yoziladi.") },
             confirmButton = {
-                TextButton(onClick = {
-                    c.deletePage(page)
-                    showDelete = false
-                }) { Text("Öçir") }
+                TextButton(
+                    onClick = {
+                        c.deletePage(page)
+                        showDelete = false
+                    },
+                    colors = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.error),
+                ) { Text("Öçir") }
             },
             dismissButton = { TextButton(onClick = { showDelete = false }) { Text("Bekor") } },
         )
@@ -283,19 +294,22 @@ fun PdfApp(
         AlertDialog(
             onDismissRequest = { showExit = false },
             title = { Text("Saqlanmagan özgarişlar bor") },
-            text = { Text("Yopsangiz, ular yöqoladi. «Saqlaş»ni bossangiz, nusxa saqlanib, hujjat yopiladi.") },
+            text = {
+                Column {
+                    Text("Yopsangiz, ular yöqoladi. «Saqlaş»ni bossangiz, nusxa saqlanib, hujjat yopiladi.")
+                    TextButton(
+                        onClick = { showExit = false; c.closeDocument(force = true) },
+                        colors = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.error),
+                    ) { Text("Saqlamay yop") }
+                }
+            },
             confirmButton = {
                 TextButton(onClick = {
                     showExit = false
                     save(true)
                 }) { Text("Saqlaş") }
             },
-            dismissButton = {
-                Row {
-                    TextButton(onClick = { showExit = false }) { Text("Bekor") }
-                    TextButton(onClick = { showExit = false; c.closeDocument(force = true) }) { Text("Saqlamay yop") }
-                }
-            },
+            dismissButton = { TextButton(onClick = { showExit = false }) { Text("Bekor") } },
         )
     }
 }
@@ -411,7 +425,9 @@ private fun MenuGroup(title: String) {
         title,
         style = MaterialTheme.typography.labelSmall,
         color = MaterialTheme.colorScheme.primary,
-        modifier = Modifier.padding(start = 12.dp, end = 12.dp, top = 8.dp, bottom = 2.dp),
+        modifier = Modifier
+            .padding(start = 12.dp, end = 12.dp, top = 8.dp, bottom = 2.dp)
+            .semantics { heading() },
     )
 }
 
@@ -423,7 +439,7 @@ private fun SearchBar(c: PdfController) {
     LaunchedEffect(Unit) { focus.requestFocus() }
     TopAppBar(
         navigationIcon = {
-            IconButton(onClick = { c.closeSearch() }) { Icon(Icons.Default.Close, contentDescription = "Yopiş") }
+            IconButton(onClick = { c.closeSearch() }) { Icon(Icons.Default.Close, contentDescription = "Qidirişni yopiş") }
         },
         title = {
             TextField(
@@ -431,7 +447,9 @@ private fun SearchBar(c: PdfController) {
                 onValueChange = { q = it },
                 singleLine = true,
                 placeholder = { Text("Qidiriş") },
-                modifier = Modifier.focusRequester(focus),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .focusRequester(focus),
                 keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
                 keyboardActions = KeyboardActions(onSearch = {
                     c.search(q)
@@ -449,11 +467,34 @@ private fun SearchBar(c: PdfController) {
             val count = if (c.table != null) c.tableHits.size else c.hits.size
             val current = if (c.table != null) c.tableHitIndex else c.hitIndex
             if (c.searching) {
-                Text("…")
+                CircularProgressIndicator(
+                    modifier = Modifier
+                        .padding(end = 12.dp)
+                        .size(24.dp)
+                        .semantics { contentDescription = "Qidirilmoqda" },
+                    strokeWidth = 2.dp,
+                )
             } else if (count > 0) {
-                Text("${current + 1}/$count")
-                TextButton(onClick = { c.nextHit(-1) }) { Text("‹") }
-                TextButton(onClick = { c.nextHit(1) }) { Text("›") }
+                Text(
+                    "${current + 1}/$count",
+                    style = MaterialTheme.typography.labelLarge,
+                    maxLines = 1,
+                    modifier = Modifier.semantics { contentDescription = "${current + 1}-natija, jami $count ta" },
+                )
+                IconButton(onClick = { c.nextHit(-1) }) {
+                    Text(
+                        "‹",
+                        style = MaterialTheme.typography.headlineSmall,
+                        modifier = Modifier.semantics { contentDescription = "Oldingi natija" },
+                    )
+                }
+                IconButton(onClick = { c.nextHit(1) }) {
+                    Text(
+                        "›",
+                        style = MaterialTheme.typography.headlineSmall,
+                        modifier = Modifier.semantics { contentDescription = "Keyingi natija" },
+                    )
+                }
             }
         },
     )
@@ -463,13 +504,15 @@ private fun SearchBar(c: PdfController) {
 
 @Composable
 private fun ToolBar(c: PdfController, onSave: () -> Unit) {
-    Surface(tonalElevation = 3.dp, modifier = Modifier.navigationBarsPadding()) {
-        Column {
+    Surface(color = MaterialTheme.colorScheme.surfaceContainer) {
+        Column(Modifier.navigationBarsPadding()) {
+            // kiçik ekran va katta shriftda chiplar sig'masa, qator gorizontal aylanadi
             Row(
                 Modifier
                     .fillMaxWidth()
-                    .padding(horizontal = 8.dp, vertical = 2.dp),
-                horizontalArrangement = Arrangement.SpaceEvenly,
+                    .horizontalScroll(rememberScrollState())
+                    .padding(horizontal = 12.dp, vertical = 2.dp),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 FilterChip(selected = c.tool == Tool.Select, onClick = { c.tool = Tool.Select }, label = { Text("Oqiş / matn") })
@@ -484,7 +527,12 @@ private fun ToolBar(c: PdfController, onSave: () -> Unit) {
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
+                    Row(
+                        Modifier
+                            .weight(1f)
+                            .horizontalScroll(rememberScrollState()),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
                         if (c.tool == Tool.Pen) {
                             PEN_COLORS.forEachIndexed { idx, col ->
                                 // bosiş maydoni 48dp, körinadigan doira 26dp
@@ -503,9 +551,10 @@ private fun ToolBar(c: PdfController, onSave: () -> Unit) {
                                             .size(26.dp)
                                             .clip(CircleShape)
                                             .background(Color(col))
+                                            // qora siyoh tun rejimida fonga qo'shilib ketmasin: har doim çegara bor
                                             .border(
-                                                if (c.penColor == col) 3.dp else 0.dp,
-                                                MaterialTheme.colorScheme.primary,
+                                                if (c.penColor == col) 3.dp else 1.dp,
+                                                if (c.penColor == col) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outline,
                                                 CircleShape,
                                             ),
                                     )
@@ -514,7 +563,9 @@ private fun ToolBar(c: PdfController, onSave: () -> Unit) {
                         } else {
                             Text(
                                 if (c.editCount > 0) "${c.editCount} ta özgariş" else "Saqlanmagan",
-                                style = MaterialTheme.typography.bodySmall,
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                modifier = Modifier.padding(start = 4.dp),
                             )
                         }
                     }
@@ -824,13 +875,16 @@ private fun BoxScope.PageIndicator(c: PdfController, listState: LazyListState, o
             .align(Alignment.BottomEnd)
             .padding(12.dp)
             .clip(RoundedCornerShape(16.dp))
-            .clickable(onClickLabel = "Sahifaga öt", onClick = onClick),
+            .clickable(onClickLabel = "Sahifaga öt", role = Role.Button, onClick = onClick),
     ) {
         Text(
             "$page / ${c.pageCount}",
             color = MaterialTheme.colorScheme.inverseOnSurface,
             style = MaterialTheme.typography.labelLarge,
-            modifier = Modifier.padding(horizontal = 12.dp, vertical = 14.dp),
+            maxLines = 1,
+            modifier = Modifier
+                .padding(horizontal = 14.dp, vertical = 14.dp)
+                .semantics { contentDescription = "Sahifa $page, jami ${c.pageCount}" },
         )
     }
 }
@@ -842,13 +896,17 @@ private fun BoxScope.FloatingActions(c: PdfController) {
     if (sel == null && crop == null) return
     Surface(
         shape = RoundedCornerShape(24.dp),
-        tonalElevation = 6.dp,
+        color = MaterialTheme.colorScheme.surfaceContainerHigh,
         shadowElevation = 6.dp,
         modifier = Modifier
             .align(Alignment.TopCenter)
             .padding(8.dp),
     ) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
+        // tugmalar tor ekranga sig'masa, qator gorizontal aylanadi
+        Row(
+            Modifier.horizontalScroll(rememberScrollState()),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
             if (sel != null) {
                 TextButton(onClick = { c.copySelection() }) { Text("Nusxa") }
                 TextButton(onClick = { c.highlightSelection() }) { Text("Belgila") }
@@ -858,7 +916,7 @@ private fun BoxScope.FloatingActions(c: PdfController) {
                 TextButton(onClick = { c.copyCropImage() }) { Text("Rasmni nusxala") }
                 TextButton(onClick = { c.shareCropImage() }) { Text("Ulaş") }
             }
-            IconButton(onClick = { c.clearSelection() }) { Icon(Icons.Default.Close, contentDescription = "Bekor") }
+            IconButton(onClick = { c.clearSelection() }) { Icon(Icons.Default.Close, contentDescription = "Tanlovni bekor qiliş") }
         }
     }
 }
@@ -870,19 +928,20 @@ private fun BoxScope.OcrStatus(c: PdfController) {
     val q = c.cleanProgress
     if (p == null && q == null) return
     KeepScreenOn()
+    // sahifa körsatkiçi (pastki o'ng) bilan ustma-ust tuşmasin: uning ustiga qö'yiladi
     Surface(
         shape = RoundedCornerShape(16.dp),
-        tonalElevation = 6.dp,
+        color = MaterialTheme.colorScheme.surfaceContainerHigh,
         shadowElevation = 6.dp,
         modifier = Modifier
             .align(Alignment.BottomStart)
-            .padding(12.dp),
+            .padding(start = 12.dp, end = 12.dp, bottom = 76.dp),
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text(
                 if (p != null) "OCR: ${p.first} / ${p.second}" else "Tozalaş: ${q?.first} / ${q?.second}",
                 style = MaterialTheme.typography.labelLarge,
-                modifier = Modifier.padding(start = 12.dp),
+                modifier = Modifier.padding(start = 14.dp),
             )
             TextButton(onClick = { if (p != null) c.stopOcr() else c.stopClean() }) { Text("Töxtat") }
         }
@@ -901,22 +960,31 @@ private fun ShareDialog(c: PdfController, page: Int, onDismiss: () -> Unit) {
         onDismissRequest = onDismiss,
         title = { Text("Ulaşiş") },
         text = {
-            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            Column(
+                Modifier.verticalScroll(rememberScrollState()),
+                verticalArrangement = Arrangement.spacedBy(10.dp),
+            ) {
                 Button(
                     onClick = {
                         c.shareDocument()
                         onDismiss()
                     },
-                    modifier = Modifier.fillMaxWidth(),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .heightIn(min = 48.dp),
                 ) { Text("PDF faylni yuboriş") }
                 HorizontalDivider()
-                Text("Yoki sahifalar matnini (masalan, Sinov'da savol tuziş uçun)")
+                Text(
+                    "Yoki sahifalar oralig'idagi matnni yuboring (masalan, «Sinov» ilovasida savol tuziş uçun):",
+                    style = MaterialTheme.typography.bodyMedium,
+                )
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     OutlinedTextField(
                         value = from,
                         onValueChange = { from = it.filter(Char::isDigit).take(5) },
                         label = { Text("Boşi") },
                         singleLine = true,
+                        isError = !valid,
                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                         modifier = Modifier.weight(1f),
                     )
@@ -925,8 +993,16 @@ private fun ShareDialog(c: PdfController, page: Int, onDismiss: () -> Unit) {
                         onValueChange = { to = it.filter(Char::isDigit).take(5) },
                         label = { Text("Oxiri") },
                         singleLine = true,
+                        isError = !valid,
                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                         modifier = Modifier.weight(1f),
+                    )
+                }
+                if (!valid) {
+                    Text(
+                        "Sahifalar 1 dan ${c.pageCount} gaça bölsin, «Oxiri» «Boşi»dan kiçik bölmasin.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.error,
                     )
                 }
                 Button(
@@ -935,7 +1011,9 @@ private fun ShareDialog(c: PdfController, page: Int, onDismiss: () -> Unit) {
                         onDismiss()
                     },
                     enabled = valid,
-                    modifier = Modifier.fillMaxWidth(),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .heightIn(min = 48.dp),
                 ) { Text("Matnni yuboriş") }
             }
         },
@@ -948,29 +1026,29 @@ private fun ShareDialog(c: PdfController, page: Int, onDismiss: () -> Unit) {
 private fun CleanDialog(c: PdfController, page: Int, onDismiss: () -> Unit) {
     var mode by rememberSaveable { mutableStateOf(CleanMode.Gray) }
     var all by rememberSaveable { mutableStateOf(false) }
-    @Composable
-    fun option(selected: Boolean, label: String, onClick: () -> Unit) {
-        Row(Modifier.fillMaxWidth().clickable { onClick() }, verticalAlignment = Alignment.CenterVertically) {
-            RadioButton(selected = selected, onClick = null, modifier = Modifier.padding(8.dp))
-            Text(label)
-        }
-    }
     AlertDialog(
         onDismissRequest = onDismiss,
         title = { Text("Toza nusxa") },
         text = {
-            Column {
+            Column(Modifier.verticalScroll(rememberScrollState())) {
                 Text("Soya va notekis yoritilişni tekislaydi. Natija faylga yoziladi (saqlaşda nusxa bölib çiqadi).", style = MaterialTheme.typography.bodyMedium)
                 HorizontalDivider(Modifier.padding(vertical = 8.dp))
-                option(mode == CleanMode.Gray, "Kulrang (suratlar uçun, tavsiya)") { mode = CleanMode.Gray }
-                option(mode == CleanMode.Bw, "Qora-oq (matnli varaqlar uçun)") { mode = CleanMode.Bw }
+                ChoiceRow(mode == CleanMode.Gray, "Kulrang (suratlar uçun, tavsiya)") { mode = CleanMode.Gray }
+                ChoiceRow(mode == CleanMode.Bw, "Qora-oq (matnli varaqlar uçun)") { mode = CleanMode.Bw }
                 HorizontalDivider(Modifier.padding(vertical = 8.dp))
-                option(!all, "Joriy sahifa (${page + 1})") { all = false }
-                option(all, "Hamma matnsiz sahifa") { all = true }
+                ChoiceRow(!all, "Joriy sahifa (${page + 1})") { all = false }
+                ChoiceRow(all, "Hamma matnsiz sahifa") { all = true }
                 Text(
-                    "Faqat matnsiz (skan, surat) sahifalar özgaradi. Sahifadagi havola va çizmalar yöqoladi. Avval «Toza körinişi» bilan natijani körib qöying; keyin OCR qilsangiz, matn tozalangan rasmdan taniladi. Asl fayl özgarmaydi: «Saqlaş» yangi nusxa yozadi. Bu amalni qaytarib bölmaydi (fayl yopilib qayta oçilsa, özgarişlar yöqoladi).",
+                    "Faqat matnsiz (skan, surat) sahifalar özgaradi. Sahifadagi havola va çizmalar yöqoladi. Avval «Toza körinişi» bilan natijani körib qöying. Keyin OCR qilsangiz, matn tozalangan rasmdan taniladi.",
                     style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
                     modifier = Modifier.padding(top = 8.dp),
+                )
+                Text(
+                    "Asl fayl özgarmaydi: «Saqlaş» yangi nusxa yozadi. Bu amalni qaytarib bölmaydi (fayl yopilib qayta oçilsa, özgarişlar yöqoladi).",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.padding(top = 6.dp),
                 )
             }
         },
@@ -990,44 +1068,31 @@ private fun OcrDialog(c: PdfController, page: Int, onDismiss: () -> Unit) {
         onDismissRequest = onDismiss,
         title = { Text("Matnni tani (OCR)") },
         text = {
-            Column {
+            Column(Modifier.verticalScroll(rememberScrollState())) {
                 if (langs.isEmpty()) {
-                    Text("Bu yiğmada til modellari yöq.")
+                    Text("Bu ilova nusxasida til modellari yöq, shuning uçun matnni tanib bölmaydi.")
                 } else {
                     Text("Hujjat tili (köp til tanlansa, sekinroq işlaydi):", style = MaterialTheme.typography.bodyMedium)
                     for (l in langs) {
-                        Row(
-                            Modifier
-                                .fillMaxWidth()
-                                .clickable { chosen = if (l.code in chosen) chosen - l.code else chosen + l.code },
-                            verticalAlignment = Alignment.CenterVertically,
-                        ) {
-                            Checkbox(checked = l.code in chosen, onCheckedChange = null, modifier = Modifier.padding(8.dp))
-                            Text(l.label)
+                        CheckRow(l.code in chosen, l.label) {
+                            chosen = if (l.code in chosen) chosen - l.code else chosen + l.code
                         }
                     }
+                    if (chosen.isEmpty()) {
+                        Text(
+                            "Kamida bitta til tanlang.",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.error,
+                            modifier = Modifier.padding(start = 4.dp),
+                        )
+                    }
                     HorizontalDivider(Modifier.padding(vertical = 8.dp))
-                    Row(
-                        Modifier
-                            .fillMaxWidth()
-                            .clickable { all = false },
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        RadioButton(selected = !all, onClick = null, modifier = Modifier.padding(8.dp))
-                        Text("Joriy sahifa (${page + 1})")
-                    }
-                    Row(
-                        Modifier
-                            .fillMaxWidth()
-                            .clickable { all = true },
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        RadioButton(selected = all, onClick = null, modifier = Modifier.padding(8.dp))
-                        Text("Hamma sahifa (matni yöqlari)")
-                    }
+                    ChoiceRow(!all, "Joriy sahifa (${page + 1})") { all = false }
+                    ChoiceRow(all, "Hamma sahifa (matni yöqlari)") { all = true }
                     Text(
                         "Tanilgan matn PDF'ga körinmas qatlam bölib yoziladi: matn tanlanadi, nusxalanadi, qidiriladi. Bir sahifa telefonda bir necha soniya oladi. Soyali surat bölsa, avval «Toza nusxa»ni bajaring.",
                         style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
                         modifier = Modifier.padding(top = 8.dp),
                     )
                 }
@@ -1050,29 +1115,107 @@ private fun OcrDialog(c: PdfController, page: Int, onDismiss: () -> Unit) {
 @Composable
 private fun HomeScreen(c: PdfController, onOpen: () -> Unit, onTools: () -> Unit) {
     val recents = c.recents
+    // Fayl hali oçilmagan, lekin amal ketyapti: «Fayl oçilmagan» deb yolg'on aytmaymiz
+    if (c.busy && !c.isOpen) {
+        Column(
+            Modifier
+                .fillMaxSize()
+                .padding(24.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.Center,
+        ) {
+            CircularProgressIndicator(Modifier.semantics { contentDescription = "Fayl oçilmoqda" })
+            Text(
+                "Fayl oçilmoqda…",
+                style = MaterialTheme.typography.titleMedium,
+                textAlign = TextAlign.Center,
+                modifier = Modifier.padding(top = 16.dp),
+            )
+            Text(
+                "Katta fayllar biroz vaqt oladi.",
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                textAlign = TextAlign.Center,
+                modifier = Modifier.padding(top = 4.dp),
+            )
+        }
+        return
+    }
     Column(Modifier.fillMaxSize()) {
+        if (recents.isNotEmpty()) {
+            Text(
+                "Oçilganlar",
+                style = MaterialTheme.typography.titleMedium,
+                modifier = Modifier
+                    .padding(start = 16.dp, end = 16.dp, top = 12.dp)
+                    .semantics { heading() },
+            )
+        }
+        // tugmalar bir qatorda teng bo'linadi: kiçik ekran va katta shriftda ham kesilmaydi
         Row(
             Modifier
                 .fillMaxWidth()
-                .padding(start = 16.dp, end = 16.dp, top = 12.dp, bottom = 4.dp),
-            horizontalArrangement = Arrangement.SpaceBetween,
-            verticalAlignment = Alignment.CenterVertically,
+                .padding(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 4.dp),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
         ) {
-            Text(
-                if (recents.isEmpty()) "Fayl oçilmagan" else "Oçilganlar",
-                style = MaterialTheme.typography.titleMedium,
-            )
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                FilledTonalButton(onClick = onTools, modifier = Modifier.heightIn(min = 48.dp)) { Text("Asboblar") }
-                Button(onClick = onOpen, modifier = Modifier.heightIn(min = 48.dp)) { Text("Fayl oç") }
-            }
+            FilledTonalButton(
+                onClick = onTools,
+                modifier = Modifier
+                    .weight(1f)
+                    .heightIn(min = 48.dp),
+            ) { Text("Asboblar", maxLines = 1, overflow = TextOverflow.Ellipsis) }
+            Button(
+                onClick = onOpen,
+                modifier = Modifier
+                    .weight(1f)
+                    .heightIn(min = 48.dp),
+            ) { Text("Fayl oç", maxLines = 1, overflow = TextOverflow.Ellipsis) }
         }
         if (recents.isEmpty()) {
-            Text(
-                "PDF, rasm (JPG, PNG), jadval (CSV, XLSX, ODS) yoki matn faylini oçing. Matn tanlaş va nusxalaş, havolalar, qidiriş, belgi va çizma, rasm nusxalaş, skaner va rasmdan matn tanişi (OCR), taqdimot.",
-                style = MaterialTheme.typography.bodyMedium,
-                modifier = Modifier.padding(16.dp),
-            )
+            Column(
+                Modifier
+                    .fillMaxSize()
+                    .verticalScroll(rememberScrollState())
+                    .padding(horizontal = 32.dp, vertical = 24.dp),
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.Center,
+            ) {
+                Box(
+                    Modifier
+                        .size(88.dp)
+                        .clip(RoundedCornerShape(24.dp))
+                        .background(MaterialTheme.colorScheme.primaryContainer),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Text(
+                        "PDF",
+                        style = MaterialTheme.typography.titleLarge,
+                        color = MaterialTheme.colorScheme.onPrimaryContainer,
+                    )
+                }
+                Text(
+                    "Fayl oçilmagan",
+                    style = MaterialTheme.typography.titleMedium,
+                    textAlign = TextAlign.Center,
+                    modifier = Modifier
+                        .padding(top = 16.dp)
+                        .semantics { heading() },
+                )
+                Text(
+                    "PDF, rasm (JPG, PNG), jadval (CSV, XLSX, ODS) yoki matn faylini oçing.",
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    textAlign = TextAlign.Center,
+                    modifier = Modifier.padding(top = 8.dp),
+                )
+                Text(
+                    "Matn tanlaş va nusxalaş, havolalar, qidiriş, belgi va çizma, rasm nusxalaş, skaner, rasmdan matn tanişi (OCR) va taqdimot ham shu yerda.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    textAlign = TextAlign.Center,
+                    modifier = Modifier.padding(top = 8.dp),
+                )
+            }
         } else {
             LazyVerticalGrid(
                 columns = GridCells.Adaptive(150.dp),
@@ -1097,12 +1240,16 @@ private fun RecentTile(c: PdfController, r: Recent) {
     Card(
         onClick = { c.openUri(Uri.parse(r.uri), r.name) },
         modifier = Modifier.fillMaxWidth(),
+        shape = RoundedCornerShape(16.dp),
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow),
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
     ) {
+        // Rasm bor bölsa, sahifa asli rangida (oq varaq) ko'rsatiladi; rasm yöq bölsa, tema rangi
         Box(
             Modifier
                 .fillMaxWidth()
                 .height(170.dp)
-                .background(Color.White),
+                .background(if (thumb != null) Color.White else MaterialTheme.colorScheme.surfaceContainerHigh),
             contentAlignment = Alignment.TopCenter,
         ) {
             // jadvallarning rasmi yöq: kengaytmasi yoziladi
@@ -1110,7 +1257,7 @@ private fun RecentTile(c: PdfController, r: Recent) {
                 Text(
                     r.name.substringAfterLast('.', "").uppercase().take(5),
                     style = MaterialTheme.typography.titleLarge,
-                    color = Color.Gray,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
                     modifier = Modifier.align(Alignment.Center),
                 )
             }
@@ -1128,7 +1275,21 @@ private fun RecentTile(c: PdfController, r: Recent) {
                     .align(Alignment.TopEnd)
                     .size(48.dp),
             ) {
-                Icon(Icons.Default.Close, contentDescription = "Röyxatdan öçir: ${r.name}", tint = Color.Gray)
+                // oq rasm ustida ham, tun rejimida ham körinsin: tema rangidagi doira ichida
+                Box(
+                    Modifier
+                        .size(32.dp)
+                        .clip(CircleShape)
+                        .background(MaterialTheme.colorScheme.surface.copy(alpha = 0.9f)),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Icon(
+                        Icons.Default.Close,
+                        contentDescription = "Röyxatdan öçir: ${r.name}",
+                        tint = MaterialTheme.colorScheme.onSurface,
+                        modifier = Modifier.size(18.dp),
+                    )
+                }
             }
         }
         Column(Modifier.padding(10.dp)) {
@@ -1143,6 +1304,36 @@ private fun RecentTile(c: PdfController, r: Recent) {
 }
 
 // ==================================================================== dialoglar
+
+/** Dialogdagi bitta tanlov qatori: butun qator bosiladi, TalkBack «tanlangan» holatini aytadi, bosiş maydoni >= 48dp. */
+@Composable
+private fun ChoiceRow(selected: Boolean, label: String, onClick: () -> Unit) {
+    Row(
+        Modifier
+            .fillMaxWidth()
+            .heightIn(min = 48.dp)
+            .selectable(selected = selected, onClick = onClick, role = Role.RadioButton),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        RadioButton(selected = selected, onClick = null, modifier = Modifier.padding(8.dp))
+        Text(label, modifier = Modifier.weight(1f))
+    }
+}
+
+/** [ChoiceRow]ning belgilash katakchali varianti. */
+@Composable
+private fun CheckRow(checked: Boolean, label: String, onToggle: () -> Unit) {
+    Row(
+        Modifier
+            .fillMaxWidth()
+            .heightIn(min = 48.dp)
+            .toggleable(value = checked, onValueChange = { onToggle() }, role = Role.Checkbox),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Checkbox(checked = checked, onCheckedChange = null, modifier = Modifier.padding(8.dp))
+        Text(label, modifier = Modifier.weight(1f))
+    }
+}
 
 /** OCR tillari to'plami ekran aylanganda saqlanishi uçun (Set Bundle'ga bevosita tuşmaydi). */
 private val LangSetSaver: Saver<Set<String>, ArrayList<String>> = Saver(
@@ -1159,20 +1350,28 @@ private fun PasswordDialog(error: Boolean, busy: Boolean, onSubmit: (String) -> 
         onDismissRequest = onCancel,
         title = { Text("Parol kerak") },
         text = {
+            Column {
+                Text(
+                    "Bu fayl parol bilan himoyalangan.",
+                    style = MaterialTheme.typography.bodyMedium,
+                    modifier = Modifier.padding(bottom = 12.dp),
+                )
             OutlinedTextField(
                 value = pw,
                 onValueChange = { pw = it },
                 singleLine = true,
                 label = { Text("Parol") },
+                modifier = Modifier.fillMaxWidth(),
                 isError = error,
-                supportingText = if (error) ({ Text("Parol töğri kelmadi") }) else null,
+                supportingText = if (error) ({ Text("Parol töğri emas. Qayta urinib köring.") }) else null,
                 visualTransformation = if (shown) VisualTransformation.None else PasswordVisualTransformation(),
                 trailingIcon = { TextButton(onClick = { shown = !shown }) { Text(if (shown) "Yashir" else "Körsat") } },
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password, imeAction = ImeAction.Done),
                 keyboardActions = KeyboardActions(onDone = { if (!busy) onSubmit(pw) }),
             )
+            }
         },
-        confirmButton = { TextButton(enabled = !busy, onClick = { onSubmit(pw) }) { Text("Oç") } },
+        confirmButton = { TextButton(enabled = !busy, onClick = { onSubmit(pw) }) { Text(if (busy) "Tekşirilmoqda…" else "Oç") } },
         dismissButton = { TextButton(onClick = onCancel) { Text("Bekor") } },
     )
 }
@@ -1189,7 +1388,10 @@ private fun GotoDialog(pageCount: Int, current: Int, onDismiss: () -> Unit, onGo
                 value = text,
                 onValueChange = { text = it.filter(Char::isDigit).take(6) },
                 singleLine = true,
-                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                label = { Text("Sahifa raqami") },
+                modifier = Modifier.fillMaxWidth(),
+                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number, imeAction = ImeAction.Go),
+                keyboardActions = KeyboardActions(onGo = { if (n != null) onGo(n.coerceIn(1, pageCount)) }),
             )
         },
         confirmButton = {
@@ -1210,9 +1412,11 @@ private fun TocDialog(c: PdfController, onDismiss: () -> Unit, onPick: (Int) -> 
                     Row(
                         Modifier
                             .fillMaxWidth()
-                            .clickable { onPick(t.page) }
+                            .heightIn(min = 48.dp)
+                            .clickable(role = Role.Button) { onPick(t.page) }
                             .padding(start = (t.depth * 16).dp, top = 10.dp, bottom = 10.dp),
                         horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically,
                     ) {
                         Text(
                             t.title.ifBlank { "—" },
@@ -1220,7 +1424,11 @@ private fun TocDialog(c: PdfController, onDismiss: () -> Unit, onPick: (Int) -> 
                             maxLines = 2,
                             overflow = TextOverflow.Ellipsis,
                         )
-                        Text("${t.page + 1}", modifier = Modifier.padding(start = 8.dp))
+                        Text(
+                            "${t.page + 1}",
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.padding(start = 8.dp, end = 4.dp),
+                        )
                     }
                 }
             }

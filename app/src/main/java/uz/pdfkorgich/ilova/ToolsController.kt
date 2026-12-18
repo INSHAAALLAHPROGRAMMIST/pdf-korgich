@@ -316,6 +316,9 @@ class ToolsController(app: Application) : AndroidViewModel(app) {
     /** Oçiq hujjatning nusxasi uçun joy (kiriş papkasida). */
     fun newInputFile(label: String): File = files.newInFile(inputs.size, label)
 
+    /** Ilova ichidagi kamera ekrani oçiqmi. */
+    var cameraOpen by mutableStateOf(false)
+
     /** Kamera tugmasi: `MainActivity` o'rnatadi (yöq bölsa `null`). */
     var onCamera: (() -> Unit)? = null
 

@@ -1,6 +1,16 @@
 package uz.pdfkorgich.ilova.ui.tools
 
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.border
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.material3.RadioButton
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.gestures.drag
@@ -36,7 +46,12 @@ import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.input.pointer.positionChange
+import androidx.compose.ui.semantics.CustomAccessibilityAction
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.customActions
+import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
@@ -150,7 +165,7 @@ fun SignSetup(t: ToolsController, onPick: () -> Unit) {
         if (t.inputs.size > 1) {
             FileListEditor(t)
         } else {
-            Text(file.label, style = MaterialTheme.typography.titleSmall)
+            Text(file.label, style = MaterialTheme.typography.titleSmall, maxLines = 2, overflow = TextOverflow.Ellipsis)
         }
 
         if (info != null && !info.isImage && total > 0) {
@@ -161,12 +176,12 @@ fun SignSetup(t: ToolsController, onPick: () -> Unit) {
                     onClick = { raw = emptyList() },
                     enabled = raw.isNotEmpty(),
                     modifier = Modifier.weight(1f).heightIn(min = 48.dp),
-                ) { Text("Tozala") }
+                ) { Text("Hammasini tozala") }
                 OutlinedButton(
                     onClick = { raw = raw.dropLast(1) },
                     enabled = raw.isNotEmpty(),
                     modifier = Modifier.weight(1f).heightIn(min = 48.dp),
-                ) { Text("Qaytar") }
+                ) { Text("Oxirgisini öçir") }
             }
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 SignChoice("Qora", !blue, { blue = false }, Modifier.weight(1f))
@@ -193,7 +208,7 @@ fun SignSetup(t: ToolsController, onPick: () -> Unit) {
                         "${pageNow + 1} / $total",
                         style = MaterialTheme.typography.titleMedium,
                         textAlign = TextAlign.Center,
-                        modifier = Modifier.width(96.dp),
+                        modifier = Modifier.widthIn(min = 96.dp).padding(horizontal = 4.dp),
                     )
                     OutlinedButton(
                         onClick = { page = pageNow + 1 },
@@ -235,10 +250,10 @@ fun SignSetup(t: ToolsController, onPick: () -> Unit) {
             )
 
             Text("3. Qaysi sahifalarga", style = MaterialTheme.typography.titleSmall)
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                SignChoice("Faqat shu sahifaga", scope == SCOPE_ONE, { scope = SCOPE_ONE }, Modifier.weight(1f))
-                SignChoice("Hamma sahifaga", scope == SCOPE_ALL, { scope = SCOPE_ALL }, Modifier.weight(1f))
-                SignChoice("Oraliq", scope == SCOPE_RANGE, { scope = SCOPE_RANGE }, Modifier.weight(1f))
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                SignScopeRow("Faqat shu sahifaga", scope == SCOPE_ONE) { scope = SCOPE_ONE }
+                SignScopeRow("Hamma sahifaga", scope == SCOPE_ALL) { scope = SCOPE_ALL }
+                SignScopeRow("Sahifa oraliği", scope == SCOPE_RANGE) { scope = SCOPE_RANGE }
             }
             if (scope == SCOPE_RANGE) {
                 PageRangeField(text = rangeText, onText = { rangeText = it }, total = total)
@@ -249,7 +264,11 @@ fun SignSetup(t: ToolsController, onPick: () -> Unit) {
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
         } else if (t.inputs.size <= 1 && problem == null && info == null) {
-            Text("Fayl tekşirilmoqda…", style = MaterialTheme.typography.bodyMedium)
+            Text(
+                "Fayl tekşirilmoqda…",
+                style = MaterialTheme.typography.bodyMedium,
+                modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
+            )
         } else if (t.inputs.size <= 1 && info?.isImage == true) {
             TextButton(
                 onClick = {
@@ -259,6 +278,29 @@ fun SignSetup(t: ToolsController, onPick: () -> Unit) {
                 modifier = Modifier.heightIn(min = 48.dp),
             ) { Text("Boşqa fayl tanla") }
         }
+    }
+}
+
+@Composable
+private fun SignScopeRow(text: String, isSelected: Boolean, onClick: () -> Unit) {
+    val shape = RoundedCornerShape(12.dp)
+    val line = if (isSelected) {
+        BorderStroke(2.dp, MaterialTheme.colorScheme.primary)
+    } else {
+        BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
+    }
+    Row(
+        Modifier
+            .fillMaxWidth()
+            .heightIn(min = 48.dp)
+            .clip(shape)
+            .selectable(selected = isSelected, onClick = onClick, role = Role.RadioButton)
+            .border(line, shape)
+            .padding(horizontal = 12.dp, vertical = 8.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        RadioButton(selected = isSelected, onClick = null)
+        Text(text, style = MaterialTheme.typography.bodyLarge, modifier = Modifier.padding(start = 12.dp))
     }
 }
 
@@ -294,15 +336,26 @@ private fun SignPlacer(
 ) {
     val current by rememberUpdatedState(rect)
     val change by rememberUpdatedState(onRect)
-    val line = MaterialTheme.colorScheme.primary
-    val handleFill = MaterialTheme.colorScheme.surface
+    // Sahifa rasmi har doim oq: çiziqlar tun rejimida ham körinishi uçun qattiq rang.
+    val line = Color(0xFFC2372D)
+    val handleFill = Color.White
     val frame = line.copy(alpha = 0.12f)
     val description = "Imzo joyi: ${(rect.width * 100f).toInt()}% × ${(rect.height * 100f).toInt()}%. " +
         "Surib joyini va ölçamini özgartiring."
 
     Box(
         modifier
-            .semantics { contentDescription = description }
+            .semantics {
+                contentDescription = description
+                customActions = listOf(
+                    CustomAccessibilityAction("Chapga siljit") { change(signDragged(current, SignGrab.Move, -0.05f, 0f)); true },
+                    CustomAccessibilityAction("Öngga siljit") { change(signDragged(current, SignGrab.Move, 0.05f, 0f)); true },
+                    CustomAccessibilityAction("Yuqoriga siljit") { change(signDragged(current, SignGrab.Move, 0f, -0.05f)); true },
+                    CustomAccessibilityAction("Pastga siljit") { change(signDragged(current, SignGrab.Move, 0f, 0.05f)); true },
+                    CustomAccessibilityAction("Kattalaştir") { change(signDragged(current, SignGrab.BottomRight, 0.05f, 0.05f)); true },
+                    CustomAccessibilityAction("Kiçrayt") { change(signDragged(current, SignGrab.BottomRight, -0.05f, -0.05f)); true },
+                )
+            }
             .pointerInput(Unit) {
                 awaitEachGesture {
                     val down = awaitFirstDown(requireUnconsumed = false)

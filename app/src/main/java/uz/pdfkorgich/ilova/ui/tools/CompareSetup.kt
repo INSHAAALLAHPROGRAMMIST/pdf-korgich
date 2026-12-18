@@ -1,13 +1,16 @@
 package uz.pdfkorgich.ilova.ui.tools
 
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -19,6 +22,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -110,7 +114,7 @@ fun CompareSetup(t: ToolsController, onPick: () -> Unit) {
                     .fillMaxWidth()
                     .heightIn(min = 48.dp)
                     .semantics { contentDescription = "Eski va yangi faylning o'rnini almaştir" },
-            ) { Text("⇅ Almaştir") }
+            ) { Text("Almaştir") }
         }
         Text(
             "Faqat matn soliştiriladi; rasm va dizayn özgarişi körinmaydi",
@@ -131,49 +135,57 @@ private fun FileSlot(
     onChoose: () -> Unit,
     onChange: (() -> Unit)?,
 ) {
-    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-        Text(title, style = MaterialTheme.typography.titleSmall)
-        if (file == null) {
-            if (canChoose) {
-                PickButton("Tanla", onChoose)
-            } else if (hint != null) {
-                Text(hint, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            }
-        } else {
-            Row(
-                Modifier
-                    .fillMaxWidth()
-                    .heightIn(min = 56.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Column(Modifier.weight(1f)) {
-                    Text(file.label, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                    val problem = t.problems[file.file.path]
-                    val info = t.info[file.file.path]
-                    Text(
-                        when {
-                            problem == Problem.Broken -> "Oçilmadi"
-                            problem != null -> "Parol kerak"
-                            info == null -> "Tekşirilmoqda…"
-                            info.isImage -> "PDF emas"
-                            else -> "${info.pages} sahifa"
-                        },
-                        style = MaterialTheme.typography.bodySmall,
-                        color = if (problem == Problem.Broken) {
-                            MaterialTheme.colorScheme.error
-                        } else {
-                            MaterialTheme.colorScheme.onSurfaceVariant
-                        },
-                    )
+    Surface(
+        shape = RoundedCornerShape(20.dp),
+        color = MaterialTheme.colorScheme.surfaceContainerLow,
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+        modifier = Modifier.fillMaxWidth(),
+    ) {
+        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Text(
+                title,
+                style = MaterialTheme.typography.titleSmall,
+                modifier = Modifier.semantics { heading() },
+            )
+            if (file == null) {
+                if (canChoose) {
+                    PickButton("Tanla", onChoose)
+                } else if (hint != null) {
+                    Text(hint, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
-                if (onChange != null) {
-                    TextButton(
-                        onClick = onChange,
-                        modifier = Modifier
-                            .heightIn(min = 48.dp)
-                            .padding(start = 8.dp)
-                            .semantics { contentDescription = "$title: boşqa fayl tanla" },
-                    ) { Text("Özgartir") }
+            } else {
+                val problem = t.problems[file.file.path]
+                val info = t.info[file.file.path]
+                val bad = problem != null || info?.isImage == true
+                Row(
+                    Modifier
+                        .fillMaxWidth()
+                        .heightIn(min = 48.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                        Text(file.label, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                        Text(
+                            when {
+                                problem == Problem.Broken -> "Oçilmadi"
+                                problem != null -> "Parol kerak"
+                                info == null -> "Tekşirilmoqda…"
+                                info.isImage -> "PDF emas"
+                                else -> "${info.pages} sahifa"
+                            },
+                            style = MaterialTheme.typography.bodySmall,
+                            color = if (bad) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
+                    if (onChange != null) {
+                        TextButton(
+                            onClick = onChange,
+                            modifier = Modifier
+                                .heightIn(min = 48.dp)
+                                .padding(start = 8.dp)
+                                .semantics { contentDescription = "$title: boşqa fayl tanla" },
+                        ) { Text("Özgartir") }
+                    }
                 }
             }
         }

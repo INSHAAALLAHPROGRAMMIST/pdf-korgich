@@ -1,22 +1,21 @@
 package uz.pdfkorgich.ilova.ui.tools
 
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.FilterChip
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import uz.pdfkorgich.ilova.Problem
 import uz.pdfkorgich.ilova.ToolsController
@@ -50,7 +49,7 @@ fun MergeSetup(t: ToolsController, onPick: () -> Unit, imagesOnly: Boolean = fal
             }
         notImage != null -> "«${notImage.label}» rasm emas. Faqat JPG yoki PNG tanlang."
         unchecked -> "Fayllar tekşirilmoqda…"
-        !imagesOnly && inputs.size < 2 -> "Kamida 2 ta fayl kerak"
+        !imagesOnly && inputs.size < 2 -> "Kamida 2 ta fayl kerak. Yana fayl qöşing."
         else -> null
     }
 
@@ -65,7 +64,11 @@ fun MergeSetup(t: ToolsController, onPick: () -> Unit, imagesOnly: Boolean = fal
         if (inputs.isEmpty()) {
             PickButton(if (imagesOnly) "Rasm tanla" else "Fayl tanla", onPick)
             Text(
-                if (imagesOnly) "JPG yoki PNG rasmlarni tanlang: har biri bitta sahifa böladi."else "PDF va rasm (JPG, PNG) tanlash mumkin.",
+                if (imagesOnly) {
+                    "JPG yoki PNG rasmlarni tanlang: har biri bitta sahifa böladi."
+                } else {
+                    "PDF va rasm (JPG, PNG) tanlash mumkin."
+                },
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
@@ -77,18 +80,57 @@ fun MergeSetup(t: ToolsController, onPick: () -> Unit, imagesOnly: Boolean = fal
             FileListEditor(t)
             OutlinedButton(
                 onClick = onPick,
+                shape = RoundedCornerShape(16.dp),
                 modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
             ) { Text(if (imagesOnly) "Rasm qöş" else "Fayl qöş") }
 
             if (hasImage) {
                 Text("Rasm sahifalari", style = MaterialTheme.typography.titleSmall)
-                OptionRow("A4, rasm siğdiriladi", pageSize == ImagePageSize.A4) { pageSize = ImagePageSize.A4 }
-                OptionRow("Rasm ölçami", pageSize == ImagePageSize.Original) { pageSize = ImagePageSize.Original }
+                ChoiceRow {
+                    FilterChip(
+                        selected = pageSize == ImagePageSize.A4,
+                        onClick = { pageSize = ImagePageSize.A4 },
+                        label = { ChoiceLabel("A4 sahifa") },
+                        modifier = Modifier.weight(1f).heightIn(min = 48.dp),
+                    )
+                    FilterChip(
+                        selected = pageSize == ImagePageSize.Original,
+                        onClick = { pageSize = ImagePageSize.Original },
+                        label = { ChoiceLabel("Rasm ölçami") },
+                        modifier = Modifier.weight(1f).heightIn(min = 48.dp),
+                    )
+                }
+                Text(
+                    if (pageSize == ImagePageSize.A4) {
+                        "Rasm A4 sahifaga siğdiriladi."
+                    } else {
+                        "Har sahifa rasmning özi kabi ölçamda böladi."
+                    },
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
                 if (pageSize == ImagePageSize.A4) {
                     Text("Çetlar", style = MaterialTheme.typography.titleSmall)
-                    OptionRow("Yöq", margin == ImageMargin.None) { margin = ImageMargin.None }
-                    OptionRow("Kiçik", margin == ImageMargin.Small) { margin = ImageMargin.Small }
-                    OptionRow("Katta", margin == ImageMargin.Large) { margin = ImageMargin.Large }
+                    ChoiceRow {
+                        FilterChip(
+                            selected = margin == ImageMargin.None,
+                            onClick = { margin = ImageMargin.None },
+                            label = { ChoiceLabel("Yöq") },
+                            modifier = Modifier.weight(1f).heightIn(min = 48.dp),
+                        )
+                        FilterChip(
+                            selected = margin == ImageMargin.Small,
+                            onClick = { margin = ImageMargin.Small },
+                            label = { ChoiceLabel("Kiçik") },
+                            modifier = Modifier.weight(1f).heightIn(min = 48.dp),
+                        )
+                        FilterChip(
+                            selected = margin == ImageMargin.Large,
+                            onClick = { margin = ImageMargin.Large },
+                            label = { ChoiceLabel("Katta") },
+                            modifier = Modifier.weight(1f).heightIn(min = 48.dp),
+                        )
+                    }
                 }
             }
 
@@ -103,17 +145,17 @@ fun MergeSetup(t: ToolsController, onPick: () -> Unit, imagesOnly: Boolean = fal
     }
 }
 
+/** Teng bölingan tanlov çiplari qatori (matn kattalaşsa çiplar ichida qatorlanadi, kesilmaydi). */
 @Composable
-private fun OptionRow(text: String, selected: Boolean, onSelect: () -> Unit) {
+private fun ChoiceRow(content: @Composable androidx.compose.foundation.layout.RowScope.() -> Unit) {
     Row(
-        Modifier
-            .fillMaxWidth()
-            .heightIn(min = 48.dp)
-            .selectable(selected = selected, onClick = onSelect, role = Role.RadioButton)
-            .padding(horizontal = 4.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        RadioButton(selected = selected, onClick = null)
-        Text(text, modifier = Modifier.padding(start = 12.dp))
-    }
+        Modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        content = content,
+    )
+}
+
+@Composable
+private fun ChoiceLabel(text: String) {
+    Text(text, textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth())
 }

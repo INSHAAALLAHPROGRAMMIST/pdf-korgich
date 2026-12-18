@@ -12,11 +12,17 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Close
 import androidx.compose.material3.FilterChip
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
@@ -36,7 +42,11 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.onClick
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
@@ -110,7 +120,7 @@ fun AnnotateSetup(t: ToolsController, onPick: () -> Unit) {
         if (t.inputs.size > 1) {
             FileListEditor(t)
         } else {
-            Text(file.label, style = MaterialTheme.typography.titleSmall)
+            Text(file.label, style = MaterialTheme.typography.titleSmall, maxLines = 2, overflow = TextOverflow.Ellipsis)
         }
 
         if (info != null && !info.isImage && total > 0) {
@@ -139,7 +149,7 @@ fun AnnotateSetup(t: ToolsController, onPick: () -> Unit) {
                         "${pageNow + 1} / $total",
                         style = MaterialTheme.typography.titleMedium,
                         textAlign = TextAlign.Center,
-                        modifier = Modifier.width(96.dp),
+                        modifier = Modifier.widthIn(min = 96.dp).padding(horizontal = 4.dp),
                     )
                     OutlinedButton(
                         onClick = {
@@ -157,8 +167,9 @@ fun AnnotateSetup(t: ToolsController, onPick: () -> Unit) {
                 }
             }
 
-            val markFill = MaterialTheme.colorScheme.primary
-            val markDone = MaterialTheme.colorScheme.tertiary
+            // Sahifa rasmi har doim oq: belgilar tun rejimida ham körinishi uçun qattiq ranglar.
+            val markFill = Color(0xFFC2372D)
+            val markDone = Color(0xFF1F7A45)
             val onPage = items.filter { it.page == pageNow }
             BoxWithConstraints(Modifier.fillMaxWidth(), contentAlignment = Alignment.TopCenter) {
                 val sz = info.sizes.getOrNull(pageNow)
@@ -169,7 +180,18 @@ fun AnnotateSetup(t: ToolsController, onPick: () -> Unit) {
                     Box(
                         Modifier
                             .matchParentSize()
-                            .semantics { contentDescription = "Sahifa. Matn qöyiladigan joyni bosing." }
+                            .semantics {
+                                contentDescription = if (hasPos) {
+                                    "Sahifa. Matn joyi tanlandi."
+                                } else {
+                                    "Sahifa. Matn qöyiladigan joyni bosing."
+                                }
+                                onClick(label = "Sahifa markazini tanla") {
+                                    posX = 0.5f
+                                    posY = 0.5f
+                                    true
+                                }
+                            }
                             .pointerInput(pageNow) {
                                 detectTapGestures { p ->
                                     val pw = this.size.width.toFloat().coerceAtLeast(1f)
@@ -220,6 +242,9 @@ fun AnnotateSetup(t: ToolsController, onPick: () -> Unit) {
                             .size(48.dp)
                             .clip(CircleShape)
                             .background(if (sel) MaterialTheme.colorScheme.primaryContainer else Color.Transparent)
+                            .then(
+                                if (sel) Modifier.border(2.dp, MaterialTheme.colorScheme.primary, CircleShape) else Modifier,
+                            )
                             .selectable(selected = sel, onClick = { color = c }, role = Role.RadioButton)
                             .semantics { contentDescription = c.title },
                         contentAlignment = Alignment.Center,
@@ -248,25 +273,21 @@ fun AnnotateSetup(t: ToolsController, onPick: () -> Unit) {
 
             if (items.isNotEmpty()) {
                 Text("Qöşilgan matnlar (${items.size})", style = MaterialTheme.typography.titleSmall)
-                for ((i, it) in items.withIndex()) {
+                for ((i, item) in items.withIndex()) {
                     Row(
                         Modifier.fillMaxWidth(),
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(8.dp),
                     ) {
                         Text(
-                            "${it.page + 1}-sahifa: ${it.preview()}",
+                            "${item.page + 1}-sahifa: ${item.preview()}",
                             style = MaterialTheme.typography.bodyMedium,
                             modifier = Modifier.weight(1f),
                             maxLines = 2,
                         )
-                        TextButton(
-                            onClick = { items.removeAt(i) },
-                            modifier = Modifier
-                                .size(48.dp)
-                                .semantics { contentDescription = "Öçir: ${it.preview()}" },
-                            contentPadding = PaddingValues(0.dp),
-                        ) { Text("×", style = MaterialTheme.typography.titleLarge) }
+                        IconButton(onClick = { items.removeAt(i) }) {
+                            Icon(Icons.Default.Close, contentDescription = "Öçir: ${item.preview()}")
+                        }
                     }
                 }
             }
@@ -277,7 +298,11 @@ fun AnnotateSetup(t: ToolsController, onPick: () -> Unit) {
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
         } else if (t.inputs.size <= 1 && problem == null && info == null) {
-            Text("Fayl tekşirilmoqda…", style = MaterialTheme.typography.bodyMedium)
+            Text(
+                "Fayl tekşirilmoqda…",
+                style = MaterialTheme.typography.bodyMedium,
+                modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
+            )
         } else if (t.inputs.size <= 1 && info?.isImage == true) {
             TextButton(
                 onClick = {

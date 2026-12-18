@@ -6,8 +6,11 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -20,6 +23,9 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import uz.pdfkorgich.ilova.Problem
@@ -89,36 +95,70 @@ fun PdfToImagesSetup(t: ToolsController, onPick: () -> Unit) {
         if (file == null) {
             PickButton("PDF tanla", onPick)
         } else {
-            Row(Modifier.fillMaxWidth().heightIn(min = 56.dp), verticalAlignment = Alignment.CenterVertically) {
-                Column(Modifier.weight(1f)) {
-                    Text(file.label, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                    Text(
-                        if (pages != null) {
-                            "$pages sahifa, " + Formatter.formatShortFileSize(ctx, file.file.length())
-                        } else {
-                            Formatter.formatShortFileSize(ctx, file.file.length())
-                        },
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
+            Surface(
+                shape = RoundedCornerShape(16.dp),
+                color = MaterialTheme.colorScheme.surfaceContainerLow,
+                modifier = Modifier.fillMaxWidth(),
+            ) {
+                Row(
+                    Modifier.heightIn(min = 56.dp).padding(start = 16.dp, end = 4.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Column(Modifier.weight(1f).padding(vertical = 8.dp)) {
+                        Text(file.label, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                        Text(
+                            if (pages != null) {
+                                "$pages sahifa, " + Formatter.formatShortFileSize(ctx, file.file.length())
+                            } else {
+                                Formatter.formatShortFileSize(ctx, file.file.length())
+                            },
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
+                    TextButton(
+                        onClick = onPick,
+                        modifier = Modifier
+                            .heightIn(min = 48.dp)
+                            .semantics { contentDescription = "Faylni almaştir" },
+                    ) { Text("Almaştir") }
                 }
-                TextButton(onClick = onPick, modifier = Modifier.heightIn(min = 48.dp)) { Text("Almaştir") }
             }
         }
 
         Text("Sahifalar", style = MaterialTheme.typography.titleSmall)
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            FilterChip(selected = allPages, onClick = { allPages = true }, label = { Text("Hammasi") })
-            FilterChip(selected = !allPages, onClick = { allPages = false }, label = { Text("Oraliq") })
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            FilterChip(
+                selected = allPages,
+                onClick = { allPages = true },
+                label = { ChoiceLabel("Hammasi") },
+                modifier = Modifier.weight(1f).heightIn(min = 48.dp),
+            )
+            FilterChip(
+                selected = !allPages,
+                onClick = { allPages = false },
+                label = { ChoiceLabel("Oraliq") },
+                modifier = Modifier.weight(1f).heightIn(min = 48.dp),
+            )
         }
         if (!allPages) {
             PageRangeField(rangeText, { rangeText = it }, pages ?: 1)
         }
 
         Text("Format", style = MaterialTheme.typography.titleSmall)
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            FilterChip(selected = png, onClick = { png = true }, label = { Text("PNG") })
-            FilterChip(selected = !png, onClick = { png = false }, label = { Text("JPG") })
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            FilterChip(
+                selected = png,
+                onClick = { png = true },
+                label = { ChoiceLabel("PNG") },
+                modifier = Modifier.weight(1f).heightIn(min = 48.dp),
+            )
+            FilterChip(
+                selected = !png,
+                onClick = { png = false },
+                label = { ChoiceLabel("JPG") },
+                modifier = Modifier.weight(1f).heightIn(min = 48.dp),
+            )
         }
         Text(
             if (png) "PNG: sifat yöqolmaydi, fayl kattaroq" else "JPG: sifati 90, fayl kiçikroq",
@@ -127,10 +167,15 @@ fun PdfToImagesSetup(t: ToolsController, onPick: () -> Unit) {
         )
 
         Text("Aniqlik", style = MaterialTheme.typography.titleSmall)
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            FilterChip(selected = dpi == 72, onClick = { dpi = 72 }, label = { Text("72") })
-            FilterChip(selected = dpi == 150, onClick = { dpi = 150 }, label = { Text("150") })
-            FilterChip(selected = dpi == 300, onClick = { dpi = 300 }, label = { Text("300") })
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            for (v in listOf(72, 150, 300)) {
+                FilterChip(
+                    selected = dpi == v,
+                    onClick = { dpi = v },
+                    label = { ChoiceLabel("$v dpi") },
+                    modifier = Modifier.weight(1f).heightIn(min = 48.dp),
+                )
+            }
         }
         Text(
             when (dpi) {
@@ -143,7 +188,19 @@ fun PdfToImagesSetup(t: ToolsController, onPick: () -> Unit) {
         )
 
         if (countText != null) {
-            Text(countText, style = MaterialTheme.typography.bodyMedium)
+            Surface(
+                shape = RoundedCornerShape(16.dp),
+                color = MaterialTheme.colorScheme.secondaryContainer,
+                contentColor = MaterialTheme.colorScheme.onSecondaryContainer,
+                modifier = Modifier.fillMaxWidth(),
+            ) {
+                Text(countText, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.padding(12.dp))
+            }
         }
     }
+}
+
+@Composable
+private fun ChoiceLabel(text: String) {
+    Text(text, textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth())
 }

@@ -8,6 +8,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
@@ -31,8 +32,11 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import uz.pdfkorgich.ilova.Problem
 import uz.pdfkorgich.ilova.ToolsController
@@ -196,7 +200,10 @@ fun PageMarksSetup(t: ToolsController, onPick: () -> Unit, watermark: Boolean) {
                 steps = 17,
                 modifier = Modifier
                     .fillMaxWidth()
-                    .semantics { contentDescription = "Suv belgisining körinişi, foiz" },
+                    .semantics {
+                        contentDescription = "Suv belgisining körinişi"
+                        stateDescription = "${opacity.roundToInt()} foiz"
+                    },
             )
             Text(
                 "Kam foiz — xira, köp foiz — quyuq.",
@@ -234,20 +241,35 @@ fun PageMarksSetup(t: ToolsController, onPick: () -> Unit, watermark: Boolean) {
 
 @Composable
 private fun Heading(text: String) {
-    Text(text, style = MaterialTheme.typography.titleSmall)
+    Text(text, style = MaterialTheme.typography.titleSmall, modifier = Modifier.semantics { heading() })
 }
 
-/** Bir qatorli tanlov çiplari; tor ekranda gorizontal surilidi. */
+/**
+ * Bir qatorli tanlov çiplari. 3 tagaça variant teng eniga bölinadi (matn kattalaşsa çip ichida qatorlanadi,
+ * kesilmaydi); köpröq bölsa gorizontal suriladi. Bosiş maydoni ≥48dp.
+ */
 @Composable
 private fun <T> ChipRow(options: List<Pair<T, String>>, selected: T, onSelect: (T) -> Unit) {
+    val spread = options.size <= 3
     Row(
         Modifier
             .fillMaxWidth()
-            .horizontalScroll(rememberScrollState()),
+            .then(if (spread) Modifier else Modifier.horizontalScroll(rememberScrollState())),
         horizontalArrangement = Arrangement.spacedBy(8.dp),
     ) {
         for ((value, title) in options) {
-            FilterChip(selected = value == selected, onClick = { onSelect(value) }, label = { Text(title) })
+            FilterChip(
+                selected = value == selected,
+                onClick = { onSelect(value) },
+                label = {
+                    if (spread) {
+                        Text(title, textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth())
+                    } else {
+                        Text(title)
+                    }
+                },
+                modifier = (if (spread) Modifier.weight(1f) else Modifier).heightIn(min = 48.dp),
+            )
         }
     }
 }
@@ -260,8 +282,10 @@ private fun SpotPicker(selected: MarkSpot, onSelect: (MarkSpot) -> Unit) {
     val container = MaterialTheme.colorScheme.primaryContainer
     Column(
         Modifier
-            .border(1.dp, MaterialTheme.colorScheme.outlineVariant, RoundedCornerShape(8.dp))
-            .padding(4.dp),
+            .clip(RoundedCornerShape(16.dp))
+            .background(MaterialTheme.colorScheme.surfaceContainerLow)
+            .border(1.dp, MaterialTheme.colorScheme.outlineVariant, RoundedCornerShape(16.dp))
+            .padding(6.dp),
     ) {
         for (row in 0..2) {
             Row {
@@ -271,7 +295,7 @@ private fun SpotPicker(selected: MarkSpot, onSelect: (MarkSpot) -> Unit) {
                     Box(
                         Modifier
                             .size(48.dp)
-                            .clip(RoundedCornerShape(6.dp))
+                            .clip(RoundedCornerShape(12.dp))
                             .background(if (sel) container else Color.Transparent)
                             .selectable(selected = sel, onClick = { onSelect(s) }, role = Role.RadioButton)
                             .semantics { contentDescription = s.title },

@@ -14,7 +14,13 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
-import androidx.compose.material3.Button
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.automirrored.filled.ArrowForward
+import androidx.compose.material3.FilterChip
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
@@ -30,11 +36,11 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.input.pointer.positionChange
 import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
@@ -178,27 +184,27 @@ fun CropSetup(t: ToolsController, onPick: () -> Unit) {
                     OutlinedButton(
                         onClick = { page = pageNow - 1 },
                         enabled = pageNow > 0,
+                        shape = RoundedCornerShape(16.dp),
                         modifier = Modifier
                             .width(56.dp)
-                            .heightIn(min = 48.dp)
-                            .semantics { contentDescription = "Oldingi sahifa" },
+                            .heightIn(min = 48.dp),
                         contentPadding = PaddingValues(0.dp),
-                    ) { Text("‹") }
+                    ) { Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Oldingi sahifa") }
                     Text(
                         "${pageNow + 1} / $total",
                         style = MaterialTheme.typography.titleMedium,
                         textAlign = TextAlign.Center,
-                        modifier = Modifier.width(96.dp),
+                        modifier = Modifier.widthIn(min = 96.dp).padding(horizontal = 8.dp),
                     )
                     OutlinedButton(
                         onClick = { page = pageNow + 1 },
                         enabled = pageNow < total - 1,
+                        shape = RoundedCornerShape(16.dp),
                         modifier = Modifier
                             .width(56.dp)
-                            .heightIn(min = 48.dp)
-                            .semantics { contentDescription = "Keyingi sahifa" },
+                            .heightIn(min = 48.dp),
                         contentPadding = PaddingValues(0.dp),
-                    ) { Text("›") }
+                    ) { Icon(Icons.AutoMirrored.Filled.ArrowForward, contentDescription = "Keyingi sahifa") }
                 }
             }
 
@@ -226,12 +232,14 @@ fun CropSetup(t: ToolsController, onPick: () -> Unit) {
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 OutlinedButton(
                     onClick = { rect = INITIAL_RECT },
+                    shape = RoundedCornerShape(16.dp),
                     modifier = Modifier.weight(1f).heightIn(min = 48.dp),
-                ) { Text("Tiklash") }
+                ) { Text("Tiklash", textAlign = TextAlign.Center) }
                 OutlinedButton(
                     onClick = { fine = !fine },
+                    shape = RoundedCornerShape(16.dp),
                     modifier = Modifier.weight(1f).heightIn(min = 48.dp),
-                ) { Text(if (fine) "Aniq sozlaşni yaşir" else "Aniq sozlaş") }
+                ) { Text(if (fine) "Aniq sozlaşni yaşir" else "Aniq sozlaş", textAlign = TextAlign.Center) }
             }
 
             if (fine) {
@@ -244,20 +252,22 @@ fun CropSetup(t: ToolsController, onPick: () -> Unit) {
                         Text(e.title, modifier = Modifier.weight(1f))
                         OutlinedButton(
                             onClick = { rect = nudged(rect, e, -NUDGE) },
+                            shape = RoundedCornerShape(16.dp),
                             modifier = Modifier
                                 .width(64.dp)
                                 .heightIn(min = 48.dp)
                                 .semantics { contentDescription = "${e.title}: 1% ichkariga" },
                             contentPadding = PaddingValues(0.dp),
-                        ) { Text("−") }
+                        ) { Text("−", style = MaterialTheme.typography.titleMedium) }
                         OutlinedButton(
                             onClick = { rect = nudged(rect, e, NUDGE) },
+                            shape = RoundedCornerShape(16.dp),
                             modifier = Modifier
                                 .width(64.dp)
                                 .heightIn(min = 48.dp)
                                 .semantics { contentDescription = "${e.title}: 1% tashqariga" },
                             contentPadding = PaddingValues(0.dp),
-                        ) { Text("+") }
+                        ) { Text("+", style = MaterialTheme.typography.titleMedium) }
                     }
                 }
             }
@@ -285,7 +295,11 @@ fun CropSetup(t: ToolsController, onPick: () -> Unit) {
             )
         } else if (t.inputs.size <= 1 && problem == null && info == null) {
             Text("Fayl tekşirilmoqda…", style = MaterialTheme.typography.bodyMedium)
-        } else if (t.inputs.size <= 1 && info?.isImage == true) {
+        } else if (t.inputs.size <= 1 && (problem != null || info?.isImage == true)) {
+            Text(
+                if (problem != null) "Fayl oçilmadi. Parolni kiriting yoki boşqa fayl tanlang." else "Qirqiş faqat PDF uçun.",
+                style = MaterialTheme.typography.bodyMedium,
+            )
             TextButton(
                 onClick = {
                     t.removeInput(0)
@@ -299,19 +313,12 @@ fun CropSetup(t: ToolsController, onPick: () -> Unit) {
 
 @Composable
 private fun ScopeButton(text: String, isSelected: Boolean, onClick: () -> Unit, modifier: Modifier) {
-    val m = modifier
-        .heightIn(min = 48.dp)
-        .semantics { selected = isSelected }
-    val pad = PaddingValues(horizontal = 4.dp, vertical = 8.dp)
-    if (isSelected) {
-        Button(onClick = onClick, modifier = m, contentPadding = pad) {
-            Text(text, textAlign = TextAlign.Center, style = MaterialTheme.typography.labelLarge)
-        }
-    } else {
-        OutlinedButton(onClick = onClick, modifier = m, contentPadding = pad) {
-            Text(text, textAlign = TextAlign.Center, style = MaterialTheme.typography.labelLarge)
-        }
-    }
+    FilterChip(
+        selected = isSelected,
+        onClick = onClick,
+        label = { Text(text, textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth()) },
+        modifier = modifier.heightIn(min = 48.dp),
+    )
 }
 
 /**
@@ -323,9 +330,11 @@ private fun ScopeButton(text: String, isSelected: Boolean, onClick: () -> Unit, 
 private fun RectSelector(rect: NRect, onRect: (NRect) -> Unit, modifier: Modifier = Modifier) {
     val current by rememberUpdatedState(rect)
     val change by rememberUpdatedState(onRect)
+    // Sahifa rasmi ataylab oq (kunduz/tunda bir xil), shuning uçun çizmalar ham ikkala rejimda bir xil:
+    // brend qizili + oq hoshiya (xira bölgan sohada ham körinadi).
     val scrim = MaterialTheme.colorScheme.scrim.copy(alpha = 0.5f)
-    val line = MaterialTheme.colorScheme.primary
-    val handleFill = MaterialTheme.colorScheme.surface
+    val line = Color(0xFFC2372D)
+    val halo = Color.White
     val description = "Qirqiş sohasi: ${percent(rect.width)}% × ${percent(rect.height)}%. " +
         "Aniq sozlaş tugmalaridan foydalaning."
 
@@ -383,11 +392,12 @@ private fun RectSelector(rect: NRect, onRect: (NRect) -> Unit, modifier: Modifie
             drawRect(scrim, Offset(0f, b), Size(w, h - b))
             drawRect(scrim, Offset(0f, t), Size(l, b - t))
             drawRect(scrim, Offset(r, t), Size(w - r, b - t))
+            drawRect(halo, Offset(l, t), Size(r - l, b - t), style = Stroke(width = 4.dp.toPx()))
             drawRect(line, Offset(l, t), Size(r - l, b - t), style = Stroke(width = 2.dp.toPx()))
-            val radius = 7.dp.toPx()
+            val radius = 9.dp.toPx()
             for (c in listOf(Offset(l, t), Offset(r, t), Offset(l, b), Offset(r, b))) {
-                drawCircle(handleFill, radius, c)
-                drawCircle(line, radius, c, style = Stroke(width = 2.dp.toPx()))
+                drawCircle(halo, radius, c)
+                drawCircle(line, radius, c, style = Stroke(width = 2.5.dp.toPx()))
             }
         }
     }

@@ -25,6 +25,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -37,6 +38,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.semantics.CustomAccessibilityAction
@@ -212,18 +214,30 @@ fun PageOrderSetup(t: ToolsController, onPick: () -> Unit) {
     val total = t.pagesOf(file)
     val isImage = t.info[key]?.isImage == true
     when {
-        problem != null -> NoticeText("Fayl oçilmadi. Parolni kiriting yoki boşqa fayl tanlang.")
-        isImage -> NoticeText("Bu asbob faqat PDF uçun. Rasmlarni «Birlaştiriş» orqali PDF qiling.")
-        total == null -> NoticeText("Tekşirilmoqda…")
-        total < 1 -> NoticeText("Hujjatda sahifa yöq.")
+        problem != null -> NoticeText("Fayl oçilmadi. Parolni kiriting yoki boşqa fayl tanlang.", onPick)
+        isImage -> NoticeText("Bu asbob faqat PDF uçun. Rasmlarni «Birlaştiriş» orqali PDF qiling.", onPick)
+        total == null -> NoticeText("Tekşirilmoqda…", null)
+        total < 1 -> NoticeText("Hujjatda sahifa yöq.", onPick)
         else -> PageOrderEditor(t, file, total)
     }
 }
 
+/** Holat xabari: [onPick] bölsa, pastida «Boşqa fayl tanla» tugmasi çiqadi. */
 @Composable
-private fun NoticeText(text: String) {
-    Column(Modifier.fillMaxSize().padding(24.dp), verticalArrangement = Arrangement.Center) {
+private fun NoticeText(text: String, onPick: (() -> Unit)?) {
+    Column(
+        Modifier.fillMaxSize().padding(24.dp),
+        verticalArrangement = Arrangement.spacedBy(16.dp, Alignment.CenterVertically),
+        horizontalAlignment = Alignment.CenterHorizontally,
+    ) {
         Text(text, style = MaterialTheme.typography.bodyLarge, textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth())
+        if (onPick != null) {
+            OutlinedButton(
+                onClick = onPick,
+                shape = RoundedCornerShape(16.dp),
+                modifier = Modifier.heightIn(min = 48.dp),
+            ) { Text("Boşqa fayl tanla") }
+        }
     }
 }
 
@@ -285,8 +299,12 @@ private fun PageCell(
         modifier
             .height(144.dp)
             .clipToBounds()
-            .border(if (selected) 3.dp else 1.dp, borderColor, RoundedCornerShape(8.dp))
-            .background(if (selected) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surface, RoundedCornerShape(8.dp))
+            .border(if (selected) 3.dp else 1.dp, borderColor, RoundedCornerShape(12.dp))
+            .background(
+                if (selected) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceContainerLow,
+                RoundedCornerShape(12.dp),
+            )
+            .clip(RoundedCornerShape(12.dp))
             .clickable(onClickLabel = if (selected) "Tanlovni bekor qil" else "Tanla") { st.toggle(slot.id) }
             .semantics(mergeDescendants = true) {
                 contentDescription = desc

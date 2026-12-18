@@ -1,6 +1,8 @@
 package uz.pdfkorgich.ilova
 
+import android.Manifest
 import android.content.Intent
+import android.content.pm.PackageManager
 import android.net.Uri
 import android.os.Bundle
 import android.view.KeyEvent
@@ -24,7 +26,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.text.AnnotatedString
-import androidx.core.content.FileProvider
+import androidx.core.content.ContextCompat
 import uz.pdfkorgich.ilova.ui.DarkColors
 import uz.pdfkorgich.ilova.ui.LightColors
 import uz.pdfkorgich.ilova.ui.PdfApp
@@ -54,31 +56,14 @@ class MainActivity : ComponentActivity() {
         tools.addUris(uris)
     }
 
-    private val cameraLauncher = registerForActivityResult(ActivityResultContracts.TakePicture()) { ok ->
-        val f = tools.cameraPending
-        tools.cameraPending = null
-        getSharedPreferences("kamera", MODE_PRIVATE).edit().remove("kutilmoqda").apply()
-        if (f != null && ok && f.length() > 0) {
-            tools.ensureTool(ToolId.Scan)
-            tools.addUris(listOf(Uri.fromFile(f)))
-        } else if (f != null && !ok) {
-            f.delete()
-        } else if (f != null) {
-            tools.message = "Surat saqlanmadi"
-        }
+    private val cameraPermission = registerForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
+        if (granted) tools.cameraOpen = true else tools.message = "Kamera uçun ruxsat berilmadi"
     }
 
+    /** Ilova ichidagi kamerani oçadi (kerak bölsa, avval ruxsat so'raydi). */
     private fun takePhoto() {
-        val f = tools.cameraTarget()
-        tools.cameraPending = f
-        // Kamera oçiq payti tizim ilovani yopib yuborsa, natija qaytmaydi: yö'lni saqlab qöyamiz, keyingi oçilişda topamiz.
-        getSharedPreferences("kamera", MODE_PRIVATE).edit().putString("kutilmoqda", f.path).commit()
-        try {
-            cameraLauncher.launch(FileProvider.getUriForFile(this, "$packageName.files", f))
-        } catch (e: Exception) {
-            tools.cameraPending = null
-            tools.message = "Kamerani oçib bölmadi"
-        }
+        val ok = ContextCompat.checkSelfPermission(this, Manifest.permission.CAMERA) == PackageManager.PERMISSION_GRANTED
+        if (ok) tools.cameraOpen = true else cameraPermission.launch(Manifest.permission.CAMERA)
     }
 
     private val toolSavePdf = registerForActivityResult(ActivityResultContracts.CreateDocument("application/pdf")) { uri ->

@@ -1,5 +1,6 @@
 package uz.pdfkorgich.ilova.ui.tools
 
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -11,7 +12,11 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Checkbox
-import androidx.compose.material3.FilterChip
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.RadioButton
+import androidx.compose.ui.draw.clip
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
@@ -99,9 +104,9 @@ fun PasswordSetup(t: ToolsController, onPick: () -> Unit) {
             TextButton(onClick = onPick, modifier = Modifier.heightIn(min = 48.dp)) { Text("Almaştir") }
         }
 
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            FilterChip(selected = !removeMode, onClick = { removeMode = false }, label = { Text("Parol qöyiş") })
-            FilterChip(selected = removeMode, onClick = { removeMode = true }, label = { Text("Parolni olib taşlaş") })
+        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            PasswordModeRow("Parol qöyiş", "Fayl parolsiz oçilmaydi", !removeMode) { removeMode = false }
+            PasswordModeRow("Parolni olib taşlaş", "Parolsiz nusxa tuziladi", removeMode) { removeMode = true }
         }
 
         if (opened && !removeMode) {
@@ -132,7 +137,6 @@ fun PasswordSetup(t: ToolsController, onPick: () -> Unit) {
                 singleLine = true,
                 label = { Text("Parol") },
                 visualTransformation = if (shown) VisualTransformation.None else PasswordVisualTransformation(),
-                trailingIcon = { TextButton(onClick = { shown = !shown }) { Text(if (shown) "Yaşir" else "Körsat") } },
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password, imeAction = ImeAction.Next),
                 modifier = Modifier.fillMaxWidth(),
             )
@@ -147,6 +151,16 @@ fun PasswordSetup(t: ToolsController, onPick: () -> Unit) {
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password, imeAction = ImeAction.Done),
                 modifier = Modifier.fillMaxWidth(),
             )
+            Row(
+                Modifier
+                    .fillMaxWidth()
+                    .heightIn(min = 48.dp)
+                    .toggleable(value = shown, role = Role.Checkbox, onValueChange = { shown = it }),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Checkbox(checked = shown, onCheckedChange = null, modifier = Modifier.padding(end = 8.dp))
+                Text("Parolni körsat")
+            }
 
             Card(
                 colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.errorContainer),
@@ -174,8 +188,35 @@ fun PasswordSetup(t: ToolsController, onPick: () -> Unit) {
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Checkbox(checked = understood, onCheckedChange = null, modifier = Modifier.padding(end = 8.dp))
-                Text("Tuşundim: parolni yöqotsam, fayl oçilmaydi")
+                Text("Tuşundim: parolni yöqotsam, fayl oçilmaydi", modifier = Modifier.weight(1f))
             }
+        }
+    }
+}
+
+/** Rejim tanlash qatori: ikkala rejim bir xil rasmiylashtirilgan (yumşoq çegara, tanlangani yo'g'on). */
+@Composable
+private fun PasswordModeRow(title: String, hint: String, isSelected: Boolean, onClick: () -> Unit) {
+    val shape = RoundedCornerShape(12.dp)
+    val line = if (isSelected) {
+        BorderStroke(2.dp, MaterialTheme.colorScheme.primary)
+    } else {
+        BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
+    }
+    Row(
+        Modifier
+            .fillMaxWidth()
+            .heightIn(min = 56.dp)
+            .clip(shape)
+            .selectable(selected = isSelected, onClick = onClick, role = Role.RadioButton)
+            .border(line, shape)
+            .padding(horizontal = 12.dp, vertical = 8.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        RadioButton(selected = isSelected, onClick = null)
+        Column(Modifier.padding(start = 12.dp)) {
+            Text(title, style = MaterialTheme.typography.titleMedium)
+            Text(hint, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
     }
 }

@@ -11,8 +11,11 @@ import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
@@ -31,6 +34,9 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalView
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
@@ -97,13 +103,21 @@ fun PresentScreen(c: PdfController) {
             SlidePage(c, index)
         }
         if (showCounter) {
-            Text(
-                "${c.presentPage + 1} / ${c.pageCount}",
-                color = Color.White.copy(alpha = 0.6f),
+            // taqdimot fonida qora, shuning uçun hisoblagiç qorong'i plitka ustida (kunduz/tun'ga bog'liq emas)
+            Surface(
+                shape = RoundedCornerShape(16.dp),
+                color = Color.Black.copy(alpha = 0.65f),
+                contentColor = Color.White,
                 modifier = Modifier
                     .align(Alignment.BottomEnd)
-                    .padding(12.dp),
-            )
+                    .padding(16.dp)
+                    .semantics { liveRegion = LiveRegionMode.Polite },
+            ) {
+                Text(
+                    "${c.presentPage + 1} / ${c.pageCount}",
+                    modifier = Modifier.padding(horizontal = 14.dp, vertical = 8.dp),
+                )
+            }
         }
     }
 }
@@ -129,10 +143,12 @@ private fun SlidePage(c: PdfController, index: Int) {
         if (image != null) {
             Image(
                 bitmap = image,
-                contentDescription = null,
+                contentDescription = "${index + 1}-sahifa, ${c.pageCount} dan",
                 modifier = Modifier.size(with(density) { wPx.toDp() }, with(density) { hPx.toDp() }),
                 contentScale = ContentScale.FillBounds,
             )
+        } else {
+            CircularProgressIndicator(color = Color.White.copy(alpha = 0.7f))
         }
     }
 }

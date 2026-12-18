@@ -13,12 +13,16 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.FilledTonalButton
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -30,6 +34,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
@@ -39,6 +44,7 @@ import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.input.VisualTransformation
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import uz.pdfkorgich.ilova.Problem
@@ -76,7 +82,11 @@ fun SetupLayout(
 /** Fayl tanlanmagan holat: katta tugma. */
 @Composable
 fun PickButton(text: String, onPick: () -> Unit, modifier: Modifier = Modifier) {
-    OutlinedButton(onClick = onPick, modifier = modifier.fillMaxWidth().heightIn(min = 56.dp)) { Text(text) }
+    FilledTonalButton(
+        onClick = onPick,
+        shape = RoundedCornerShape(20.dp),
+        modifier = modifier.fillMaxWidth().heightIn(min = 64.dp),
+    ) { Text(text, style = MaterialTheme.typography.titleMedium, textAlign = TextAlign.Center) }
 }
 
 /** Sahifaning kiçik rasmi. [file] rasm bölsa, rasmning özi. Rasm yuklanguncha oq to'rtburçak turadi. */
@@ -96,12 +106,14 @@ fun PageThumb(
     }
     val size = t.info[file.file.path]?.sizes?.getOrNull(page)
     val aspect = if (size != null && size.h > 0f) size.w / size.h else 0.707f
+    val shape = RoundedCornerShape(6.dp)
     Box(
         modifier
             .width(width)
             .aspectRatio(aspect.coerceIn(0.2f, 5f))
-            .background(Color.White)
-            .border(1.dp, MaterialTheme.colorScheme.outlineVariant),
+            .clip(shape)
+            .background(Color.White) // hujjat sahifasi har doim oq
+            .border(1.dp, MaterialTheme.colorScheme.outlineVariant, shape),
         contentAlignment = Alignment.Center,
     ) {
         bmp?.let {
@@ -129,6 +141,7 @@ fun PageRangeField(text: String, onText: (String) -> Unit, total: Int, modifier:
         label = { Text(label) },
         placeholder = { Text("1-3, 7") },
         isError = error != null,
+        shape = RoundedCornerShape(16.dp),
         supportingText = { Text(error ?: "Hujjatda $total sahifa bor") },
         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Text, imeAction = ImeAction.Done),
         modifier = modifier.fillMaxWidth(),
@@ -152,6 +165,7 @@ fun InputPasswordDialog(t: ToolsController) {
     var shown by remember(f.file.path) { mutableStateOf(false) }
     AlertDialog(
         onDismissRequest = { t.removeInput(index) },
+        icon = { Icon(Icons.Default.Lock, contentDescription = null) },
         title = { Text("Parol kerak") },
         text = {
             Column {
@@ -166,7 +180,8 @@ fun InputPasswordDialog(t: ToolsController) {
                     visualTransformation = if (shown) VisualTransformation.None else PasswordVisualTransformation(),
                     trailingIcon = { TextButton(onClick = { shown = !shown }) { Text(if (shown) "Yaşir" else "Körsat") } },
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password, imeAction = ImeAction.Done),
-                    modifier = Modifier.padding(top = 8.dp),
+                    shape = RoundedCornerShape(16.dp),
+                    modifier = Modifier.padding(top = 12.dp).fillMaxWidth(),
                 )
             }
         },

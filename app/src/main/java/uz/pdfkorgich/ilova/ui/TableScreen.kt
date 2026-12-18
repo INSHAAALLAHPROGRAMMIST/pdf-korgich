@@ -15,12 +15,14 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ScrollableTabRow
@@ -35,7 +37,10 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -60,7 +65,11 @@ fun TableScreen(c: PdfController) {
             // varaq almaşsa, surilgan joy yangidan boşlanadi
             key(doc, index) { Grid(c, sheet, index) }
         }
-        Surface(tonalElevation = 3.dp, modifier = Modifier.navigationBarsPadding()) {
+        Surface(
+            tonalElevation = 3.dp,
+            shape = RoundedCornerShape(topStart = 20.dp, topEnd = 20.dp),
+            modifier = Modifier.navigationBarsPadding(),
+        ) {
             Column {
                 val cell = c.tableCell
                 if (cell != null && cell.sheet == index) {
@@ -75,13 +84,13 @@ fun TableScreen(c: PdfController) {
                             overflow = TextOverflow.Ellipsis,
                             style = MaterialTheme.typography.bodyMedium,
                         )
-                        TextButton(onClick = { c.copyCell(cell) }) { Text("Nusxa") }
+                        TextButton(onClick = { c.copyCell(cell) }, modifier = Modifier.heightIn(min = 48.dp)) { Text("Nusxa") }
                     }
                 }
                 if (doc.sheets.size > 1) {
                     ScrollableTabRow(selectedTabIndex = index, edgePadding = 8.dp) {
                         doc.sheets.forEachIndexed { i, s ->
-                            Tab(selected = i == index, onClick = { c.tableSheet = i; c.tableCell = null }, text = { Text(s.name) })
+                            Tab(selected = i == index, onClick = { c.tableSheet = i; c.tableCell = null }, text = { Text(s.name, maxLines = 1, overflow = TextOverflow.Ellipsis) })
                         }
                     }
                 }
@@ -93,7 +102,14 @@ fun TableScreen(c: PdfController) {
 @Composable
 private fun Grid(c: PdfController, sheet: Sheet, index: Int) {
     if (sheet.rows.isEmpty()) {
-        Text("Bu varaq böş", modifier = Modifier.padding(16.dp))
+        Box(Modifier.fillMaxSize().padding(24.dp), contentAlignment = Alignment.Center) {
+            Text(
+                "Bu varaq böş",
+                style = MaterialTheme.typography.bodyLarge,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                textAlign = TextAlign.Center,
+            )
+        }
         return
     }
     val widths = remember(sheet) { columnWidths(sheet) }
@@ -130,15 +146,17 @@ private fun TableRow(
 ) {
     val colors = MaterialTheme.colorScheme
     val line = colors.outlineVariant
+    // katta shrift masştabida katak matni kesilmasin
+    val scale = LocalDensity.current.fontScale.coerceIn(1f, 1.6f)
     Row(
         Modifier
             .fillMaxWidth()
-            .height(ROW_HEIGHT)
+            .height(ROW_HEIGHT * scale)
             .background(if (header) colors.surfaceVariant else colors.surface),
     ) {
         Box(
             Modifier
-                .width(NUMBER_WIDTH)
+                .width(NUMBER_WIDTH * scale)
                 .fillMaxHeight()
                 .background(colors.surfaceVariant)
                 .border(0.5.dp, line),
@@ -156,7 +174,8 @@ private fun TableRow(
                         .fillMaxHeight()
                         .background(if (selected) colors.primaryContainer else androidx.compose.ui.graphics.Color.Transparent)
                         .border(0.5.dp, line)
-                        .clickable { c.tableCell = ref }
+                        .semantics { this.selected = selected }
+                        .clickable(onClickLabel = "Katakni tanla") { c.tableCell = ref }
                         .padding(horizontal = 6.dp),
                     contentAlignment = Alignment.CenterStart,
                 ) {

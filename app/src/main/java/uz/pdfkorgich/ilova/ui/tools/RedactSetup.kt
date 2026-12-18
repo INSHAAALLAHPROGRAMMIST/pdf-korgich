@@ -15,6 +15,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material3.AlertDialog
@@ -41,7 +42,12 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.semantics.CustomAccessibilityAction
+import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.customActions
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
@@ -118,7 +124,7 @@ fun RedactSetup(t: ToolsController, onPick: () -> Unit) {
         if (t.inputs.size > 1) {
             FileListEditor(t)
         } else {
-            Text(file.label, style = MaterialTheme.typography.titleSmall)
+            Text(file.label, style = MaterialTheme.typography.titleSmall, maxLines = 2, overflow = TextOverflow.Ellipsis)
         }
 
         if (info != null && !info.isImage && total > 0) {
@@ -146,7 +152,7 @@ fun RedactSetup(t: ToolsController, onPick: () -> Unit) {
                         "${pageNow + 1} / $total",
                         style = MaterialTheme.typography.titleMedium,
                         textAlign = TextAlign.Center,
-                        modifier = Modifier.width(96.dp),
+                        modifier = Modifier.widthIn(min = 96.dp).padding(horizontal = 4.dp),
                     )
                     OutlinedButton(
                         onClick = { page = pageNow + 1 },
@@ -192,6 +198,7 @@ fun RedactSetup(t: ToolsController, onPick: () -> Unit) {
                         ) {
                             Text(
                                 "${a.page + 1}-sahifa: ${percent(a.rect.width)}% × ${percent(a.rect.height)}%",
+                                style = MaterialTheme.typography.bodyMedium,
                                 modifier = Modifier.weight(1f),
                             )
                             TextButton(
@@ -221,7 +228,11 @@ fun RedactSetup(t: ToolsController, onPick: () -> Unit) {
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
         } else if (t.inputs.size <= 1 && problem == null && info == null) {
-            Text("Fayl tekşirilmoqda…", style = MaterialTheme.typography.bodyMedium)
+            Text(
+                "Fayl tekşirilmoqda…",
+                style = MaterialTheme.typography.bodyMedium,
+                modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
+            )
         } else if (t.inputs.size <= 1 && info?.isImage == true) {
             TextButton(
                 onClick = {
@@ -282,12 +293,20 @@ private fun AreaDrawer(existing: List<NRect>, onNew: (NRect) -> Unit, modifier: 
     val add by rememberUpdatedState(onNew)
     var live by remember { mutableStateOf<NRect?>(null) }
     val fill = Color.Black.copy(alpha = 0.45f)
-    val line = MaterialTheme.colorScheme.primary
-    val description = "Qoraytiriş sohasi. Sahifada surib joy belgilang. Belgilangan joylar: ${existing.size}."
+    // Sahifa rasmi har doim oq: çegara tun rejimida ham körinishi uçun qattiq rang.
+    val line = Color(0xFFC2372D)
+    val description = "Qoraytiriş maydoni. Sahifada surib joy belgilang. Belgilangan joylar: ${existing.size}."
 
     Box(
         modifier
-            .semantics { contentDescription = description }
+            .semantics {
+                contentDescription = description
+                customActions = listOf(
+                    CustomAccessibilityAction("Butun sahifani qoraytir") { add(NRect(0f, 0f, 1f, 1f)); true },
+                    CustomAccessibilityAction("Sahifaning tepa yarmini qoraytir") { add(NRect(0f, 0f, 1f, 0.5f)); true },
+                    CustomAccessibilityAction("Sahifaning past yarmini qoraytir") { add(NRect(0f, 0.5f, 1f, 1f)); true },
+                )
+            }
             .pointerInput(Unit) {
                 awaitEachGesture {
                     val down = awaitFirstDown(requireUnconsumed = false)

@@ -8,12 +8,14 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.selection.toggleable
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -27,8 +29,11 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import uz.pdfkorgich.ilova.Problem
@@ -127,34 +132,61 @@ fun SplitSetup(t: ToolsController, onPick: () -> Unit) {
         if (file == null) {
             PickButton("PDF tanla", onPick)
         } else {
-            Row(Modifier.fillMaxWidth().heightIn(min = 56.dp), verticalAlignment = Alignment.CenterVertically) {
-                Column(Modifier.weight(1f)) {
-                    Text(file.label, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                    Text(
-                        if (pages != null) {
-                            "$pages sahifa, " + Formatter.formatShortFileSize(ctx, file.file.length())
-                        } else {
-                            Formatter.formatShortFileSize(ctx, file.file.length())
-                        },
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
+            Surface(
+                shape = RoundedCornerShape(16.dp),
+                color = MaterialTheme.colorScheme.surfaceContainerLow,
+                modifier = Modifier.fillMaxWidth(),
+            ) {
+                Row(
+                    Modifier.heightIn(min = 56.dp).padding(start = 16.dp, end = 4.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Column(Modifier.weight(1f).padding(vertical = 8.dp)) {
+                        Text(file.label, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                        Text(
+                            if (pages != null) {
+                                "$pages sahifa, " + Formatter.formatShortFileSize(ctx, file.file.length())
+                            } else {
+                                Formatter.formatShortFileSize(ctx, file.file.length())
+                            },
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
+                    TextButton(
+                        onClick = onPick,
+                        modifier = Modifier
+                            .heightIn(min = 48.dp)
+                            .semantics { contentDescription = "Faylni almaştir" },
+                    ) { Text("Almaştir") }
                 }
-                TextButton(onClick = onPick, modifier = Modifier.heightIn(min = 48.dp)) { Text("Almaştir") }
             }
         }
 
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            FilterChip(selected = mode == 0, onClick = { mode = 0 }, label = { Text("Oraliq böyiça") })
-            FilterChip(selected = mode == 1, onClick = { mode = 1 }, label = { Text("Har N sahifada") })
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            FilterChip(
+                selected = mode == 0,
+                onClick = { mode = 0 },
+                label = { Text("Oraliq böyiça", textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth()) },
+                modifier = Modifier.weight(1f).heightIn(min = 48.dp),
+            )
+            FilterChip(
+                selected = mode == 1,
+                onClick = { mode = 1 },
+                label = { Text("Har N sahifada", textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth()) },
+                modifier = Modifier.weight(1f).heightIn(min = 48.dp),
+            )
         }
 
         if (mode == 0) {
             PageRangeField(rangeText, { rangeText = it }, pages ?: 1)
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                if (pages != null) {
-                    FilterChip(selected = false, onClick = { rangeText = "1-$pages" }, label = { Text("Hammasi") })
-                }
+            if (pages != null) {
+                FilterChip(
+                    selected = false,
+                    onClick = { rangeText = "1-$pages" },
+                    label = { Text("Hamma sahifa") },
+                    modifier = Modifier.heightIn(min = 48.dp),
+                )
             }
             Row(
                 Modifier
@@ -164,7 +196,7 @@ fun SplitSetup(t: ToolsController, onPick: () -> Unit) {
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Checkbox(checked = separate, onCheckedChange = null, modifier = Modifier.padding(end = 8.dp))
-                Text("Har bir bölak alohida fayl")
+                Text("Har bir bölak alohida fayl", modifier = Modifier.weight(1f))
             }
         } else {
             OutlinedTextField(
@@ -181,7 +213,14 @@ fun SplitSetup(t: ToolsController, onPick: () -> Unit) {
         }
 
         if (summaryText != null) {
-            Text(summaryText, style = MaterialTheme.typography.bodyMedium)
+            Surface(
+                shape = RoundedCornerShape(16.dp),
+                color = MaterialTheme.colorScheme.secondaryContainer,
+                contentColor = MaterialTheme.colorScheme.onSecondaryContainer,
+                modifier = Modifier.fillMaxWidth(),
+            ) {
+                Text(summaryText, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.padding(12.dp))
+            }
         }
         Text(
             "Mundarija va havola manzillari saqlanmaydi.",

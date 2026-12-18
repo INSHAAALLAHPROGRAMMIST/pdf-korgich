@@ -131,6 +131,12 @@ dependencies {
     implementation("androidx.core:core-ktx:1.13.1")
     implementation("org.jetbrains.kotlinx:kotlinx-coroutines-android:1.9.0")
 
+    // Ilova ichidagi kamera (tizim kamerasi oçiq payti ilova yopilib qolmasligi uçun)
+    implementation("androidx.camera:camera-core:1.4.1")
+    implementation("androidx.camera:camera-camera2:1.4.1")
+    implementation("androidx.camera:camera-lifecycle:1.4.1")
+    implementation("androidx.camera:camera-view:1.4.1")
+
     // PDF'ni körsatiş, matn va havolalarni oqiş (Google Pdfium)
     implementation("io.legere:pdfiumandroid:1.0.35")
     // PDF'ga yozuv (belgi, çizma) qöşiş va sahifalar bilan işlaş

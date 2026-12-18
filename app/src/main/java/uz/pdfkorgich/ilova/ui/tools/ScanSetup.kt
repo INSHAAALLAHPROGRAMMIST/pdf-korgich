@@ -2,21 +2,31 @@ package uz.pdfkorgich.ilova.ui.tools
 
 import android.graphics.Bitmap
 import androidx.compose.foundation.Image
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Button
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -30,11 +40,16 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
@@ -105,11 +120,26 @@ fun ScanSetup(t: ToolsController, onPick: () -> Unit) {
     val inputs = t.inputs
     if (inputs.isEmpty()) {
         SetupLayout("Skanerlaş", false, "Avval rasm tanlang", {}) {
-            Text(
-                "Hujjat suratini tanlang yoki suratga oling: ilova qog'oz burçaklarini özi topadi, kerak bölsa siz tuzatasiz, so'ng u tekis sahifaga aylanadi.",
-                style = MaterialTheme.typography.bodyMedium,
-            )
-            PickRow(t, onPick)
+            Surface(
+                shape = RoundedCornerShape(24.dp),
+                color = MaterialTheme.colorScheme.surfaceContainerLow,
+                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+                modifier = Modifier.fillMaxWidth(),
+            ) {
+                Column(Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text(
+                        "Hujjatni skanerlang",
+                        style = MaterialTheme.typography.titleMedium,
+                        modifier = Modifier.semantics { heading() },
+                    )
+                    Text(
+                        "Hujjat suratini tanlang yoki suratga oling: ilova qog'oz burçaklarini özi topadi, kerak bölsa siz tuzatasiz, so'ng u tekis sahifaga aylanadi.",
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+            }
+            PickRow(t, onPick, cameraFirst = true)
             ScanHint()
         }
         return
@@ -249,22 +279,30 @@ fun ScanSetup(t: ToolsController, onPick: () -> Unit) {
                     )
                 }
             }
-            if (path in autoFound) {
-                Text(
-                    "Burçaklar avtomatik topildi, kerak bölsa tuzating",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.fillMaxWidth(),
-                    textAlign = TextAlign.Center,
-                )
-            } else if (path in autoMissed) {
-                Text(
-                    "Qog'oz topilmadi, burçaklarni qö'lda belgilang",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.fillMaxWidth(),
-                    textAlign = TextAlign.Center,
-                )
+            val searching = detecting || !cornerMap.containsKey(path)
+            if (searching || path in autoFound || path in autoMissed) {
+                Row(
+                    Modifier
+                        .fillMaxWidth()
+                        .semantics { liveRegion = LiveRegionMode.Polite },
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.Center,
+                ) {
+                    if (searching) {
+                        CircularProgressIndicator(strokeWidth = 2.dp, modifier = Modifier.size(16.dp))
+                        Spacer(Modifier.width(8.dp))
+                    }
+                    Text(
+                        when {
+                            searching -> "Qog'oz burçaklari qidirilmoqda…"
+                            path in autoFound -> "Burçaklar avtomatik topildi, kerak bölsa tuzating"
+                            else -> "Qog'oz topilmadi, burçaklarni qö'lda belgilang"
+                        },
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        textAlign = TextAlign.Center,
+                    )
+                }
             }
             if (!valid) {
                 Text(
@@ -291,7 +329,7 @@ fun ScanSetup(t: ToolsController, onPick: () -> Unit) {
                     enabled = !detecting,
                     modifier = Modifier.weight(1f).heightIn(min = 48.dp),
                     contentPadding = PaddingValues(horizontal = 4.dp, vertical = 8.dp),
-                ) { Text("Avto-aniqla", textAlign = TextAlign.Center) }
+                ) { Text(if (detecting) "Qidirilmoqda…" else "Avto-aniqla", textAlign = TextAlign.Center) }
                 OutlinedButton(
                     onClick = {
                         cornerMap = cornerMap + (path to ScanOp.DEFAULT_CORNERS)
@@ -312,41 +350,71 @@ fun ScanSetup(t: ToolsController, onPick: () -> Unit) {
                 ) { Text("Butun rasm", textAlign = TextAlign.Center) }
             }
         } else if (ready) {
-            Text("Rasm yuklanmoqda…", style = MaterialTheme.typography.bodyMedium)
+            LoadingRow("Rasm yuklanmoqda…")
         } else if (t.problems[path] != null) {
             Text(
                 "«${file.label}» oçilmadi. Pastdagi röyxatdan olib taşlang.",
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.error,
             )
+        } else if (t.info[path] == null) {
+            LoadingRow("Fayl tekşirilmoqda…")
+        } else {
+            Text(
+                "«${file.label}» rasm emas. Pastdagi röyxatdan olib taşlang.",
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.error,
+            )
         }
 
-        Text("Rang", style = MaterialTheme.typography.titleSmall)
+        Text("Rang", style = MaterialTheme.typography.titleSmall, modifier = Modifier.semantics { heading() })
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             for (m in ScanMode.entries) {
-                ModeButton(m.title, mode == m, { modeIndex = m.ordinal }, Modifier.weight(1f))
+                ModeButton(m, mode == m, { modeIndex = m.ordinal }, Modifier.weight(1f))
             }
         }
 
-        Text("Rasmlar", style = MaterialTheme.typography.titleSmall)
+        Text("Rasmlar", style = MaterialTheme.typography.titleSmall, modifier = Modifier.semantics { heading() })
         FileListEditor(t)
         PickRow(t, onPick)
         ScanHint()
     }
 }
 
-/** «Rasm qöş» va (kamera bölsa) «Suratga ol» tugmalari yonma-yon. */
+/** «Rasm qöş» va (kamera bölsa) «Suratga ol» tugmalari yonma-yon. [cameraFirst] bölsa, kamera asosiy (to'ldirilgan) tugma. */
 @Composable
-private fun PickRow(t: ToolsController, onPick: () -> Unit) {
+private fun PickRow(t: ToolsController, onPick: () -> Unit, cameraFirst: Boolean = false) {
     val camera = t.onCamera
     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        if (camera != null && cameraFirst) {
+            Button(
+                onClick = { camera() },
+                modifier = Modifier.weight(1f).heightIn(min = 56.dp),
+            ) { Text("Suratga ol", textAlign = TextAlign.Center) }
+        }
         PickButton("Rasm qöş", onPick, Modifier.weight(1f))
-        if (camera != null) {
+        if (camera != null && !cameraFirst) {
             OutlinedButton(
                 onClick = { camera() },
                 modifier = Modifier.weight(1f).heightIn(min = 56.dp),
-            ) { Text("Suratga ol") }
+            ) { Text("Suratga ol", textAlign = TextAlign.Center) }
         }
+    }
+}
+
+@Composable
+private fun LoadingRow(text: String) {
+    Row(
+        Modifier
+            .fillMaxWidth()
+            .heightIn(min = 48.dp)
+            .semantics { liveRegion = LiveRegionMode.Polite },
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.Center,
+    ) {
+        CircularProgressIndicator(strokeWidth = 2.dp, modifier = Modifier.size(20.dp))
+        Spacer(Modifier.width(12.dp))
+        Text(text, style = MaterialTheme.typography.bodyMedium)
     }
 }
 
@@ -359,19 +427,43 @@ private fun ScanHint() {
     )
 }
 
+/** Rang rejimi tanlagiçi: kiçik namuna doirasi + nom; tanlangani brend rangida to'ldiriladi. */
 @Composable
-private fun ModeButton(text: String, isSelected: Boolean, onClick: () -> Unit, modifier: Modifier) {
-    val m = modifier
-        .heightIn(min = 48.dp)
-        .semantics { selected = isSelected }
-    val pad = PaddingValues(horizontal = 4.dp, vertical = 8.dp)
-    if (isSelected) {
-        Button(onClick = onClick, modifier = m, contentPadding = pad) {
-            Text(text, textAlign = TextAlign.Center, style = MaterialTheme.typography.labelLarge)
-        }
-    } else {
-        OutlinedButton(onClick = onClick, modifier = m, contentPadding = pad) {
-            Text(text, textAlign = TextAlign.Center, style = MaterialTheme.typography.labelLarge)
-        }
+private fun ModeButton(mode: ScanMode, isSelected: Boolean, onClick: () -> Unit, modifier: Modifier) {
+    val scheme = MaterialTheme.colorScheme
+    val shape = RoundedCornerShape(16.dp)
+    val swatch: Brush = when (mode) {
+        ScanMode.Color -> Brush.horizontalGradient(listOf(Color(0xFFE53935), Color(0xFFFFC107), Color(0xFF43A047), Color(0xFF1E88E5)))
+        ScanMode.Gray -> Brush.horizontalGradient(listOf(Color(0xFFF2F2F2), Color(0xFF8A8A8A)))
+        ScanMode.BlackWhite -> Brush.horizontalGradient(listOf(Color.White, Color.White, Color.Black, Color.Black))
+    }
+    Column(
+        modifier
+            .heightIn(min = 72.dp)
+            .clip(shape)
+            .background(if (isSelected) scheme.primaryContainer else scheme.surfaceContainerLow)
+            .border(
+                width = if (isSelected) 2.dp else 1.dp,
+                color = if (isSelected) scheme.primary else scheme.outlineVariant,
+                shape = shape,
+            )
+            .selectable(selected = isSelected, onClick = onClick, role = Role.RadioButton)
+            .padding(horizontal = 4.dp, vertical = 10.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(6.dp, Alignment.CenterVertically),
+    ) {
+        Box(
+            Modifier
+                .size(28.dp)
+                .clip(CircleShape)
+                .background(swatch)
+                .border(1.dp, scheme.outline, CircleShape),
+        )
+        Text(
+            mode.title,
+            textAlign = TextAlign.Center,
+            style = MaterialTheme.typography.labelLarge,
+            color = if (isSelected) scheme.onPrimaryContainer else scheme.onSurface,
+        )
     }
 }

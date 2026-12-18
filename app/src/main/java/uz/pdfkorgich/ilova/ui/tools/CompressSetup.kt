@@ -1,12 +1,15 @@
 package uz.pdfkorgich.ilova.ui.tools
 
 import android.text.format.Formatter
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Text
@@ -18,8 +21,13 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import uz.pdfkorgich.ilova.Problem
 import uz.pdfkorgich.ilova.ToolsController
@@ -79,7 +87,7 @@ fun CompressSetup(t: ToolsController, onPick: () -> Unit) {
         if (t.inputs.size > 1) {
             FileListEditor(t)
         } else {
-            Text(file.label, style = MaterialTheme.typography.titleSmall)
+            Text(file.label, style = MaterialTheme.typography.titleSmall, maxLines = 2, overflow = TextOverflow.Ellipsis)
         }
 
         val sizeText = Formatter.formatShortFileSize(ctx, file.file.length())
@@ -92,12 +100,20 @@ fun CompressSetup(t: ToolsController, onPick: () -> Unit) {
         if (info != null && !info.isImage) {
             Text("Daraja", style = MaterialTheme.typography.titleSmall)
             for (l in CompressLevel.entries) {
+                val picked = l == level
+                val shape = RoundedCornerShape(12.dp)
                 Row(
                     Modifier
                         .fillMaxWidth()
                         .heightIn(min = 56.dp)
-                        .selectable(selected = l == level, onClick = { levelIndex = l.ordinal }, role = Role.RadioButton)
-                        .padding(vertical = 4.dp),
+                        .clip(shape)
+                        .selectable(selected = picked, onClick = { levelIndex = l.ordinal }, role = Role.RadioButton)
+                        .border(
+                            if (picked) BorderStroke(2.dp, MaterialTheme.colorScheme.primary)
+                            else BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+                            shape,
+                        )
+                        .padding(horizontal = 12.dp, vertical = 8.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     RadioButton(selected = l == level, onClick = null)
@@ -119,7 +135,7 @@ fun CompressSetup(t: ToolsController, onPick: () -> Unit) {
                 )
             }
         } else if (t.inputs.size <= 1 && problem == null && info == null) {
-            Text("Fayl tekşirilmoqda…", style = MaterialTheme.typography.bodyMedium)
+            Text("Fayl tekşirilmoqda…", style = MaterialTheme.typography.bodyMedium, modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite })
         } else if (t.inputs.size <= 1 && info?.isImage == true) {
             TextButton(
                 onClick = {
