@@ -31,6 +31,9 @@ fun ToolSetup(t: ToolsController, id: ToolId, onPick: () -> Unit) {
         ToolId.Annotate -> AnnotateSetup(t, onPick)
         ToolId.Redact -> RedactSetup(t, onPick)
         ToolId.SheetToPdf -> SheetToPdfSetup(t, onPick)
+        ToolId.Scan -> ScanSetup(t, onPick)
+        ToolId.Compare -> CompareSetup(t, onPick)
+        ToolId.Repair -> RepairSetup(t, onPick)
         else -> NotReady()
     }
 }
