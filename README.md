@@ -4,13 +4,13 @@ Kiçik Android ilova: PDF oçadi, matn va rasmni nusxalaydi, havolalarni oçadi,
 
 ## Yuklab oliş
 
-[Release sahifasi](https://github.com/INSHAAALLAHPROGRAMMIST/pdf-korgich/releases): hozirgi versiya **v0.2.46** (sinov versiyasi, Android 8.0+). Uç fayl bor:
+[Release sahifasi](https://github.com/INSHAAALLAHPROGRAMMIST/pdf-korgich/releases): hozirgi versiya **v0.2.73** (sinov versiyasi, Android 8.0+). Uç fayl bor:
 
 | Fayl | Hajm | Kimga |
 |---|---|---|
-| `…-arm64-v8a.apk` | 25 MB | 2017-yildan keyingi telefonlarning köpçiligi |
-| `…-armeabi-v7a.apk` | 21 MB | eski 32-bitli telefonlar |
-| `…-universal.apk` | 34 MB | qaysini olişni bilmasangiz, şuni oling |
+| `…-arm64-v8a.apk` | 26 MB | 2017-yildan keyingi telefonlarning köpçiligi |
+| `…-armeabi-v7a.apk` | 22 MB | eski 32-bitli telefonlar |
+| `…-universal.apk` | 35 MB | qaysini olişni bilmasangiz, şuni oling |
 
 APK'ni örnatişda Android «noma'lum manbadan örnatiş»ga ruxsat söraşi mumkin. Yangilaş eski versiya ustiga örnatiladi (sertifikat özgarmagan).
 
@@ -44,16 +44,16 @@ APK'ni örnatişda Android «noma'lum manbadan örnatiş»ga ruxsat söraşi mum
 
 Versiyalar va özgarişlar: [`RELEASE_NOTES.md`](RELEASE_NOTES.md).
 
-## Ishlab çiqilmoqda (v0.2.46'da hali yöq)
+## Asboblar (v0.2.73 dan)
 
-`main`da (2026-12-17 va 18) **Asboblar** bölimi yozilgan; u hali release'ga çiqmagan va telefonda sinalmagan:
+«Asboblar» bölimida 17 ta asbob bor. Muallifning telefonida sinalgan; boşqa telefonlarda sinalmagan.
 
-- Sahifalar bilan: birlaştiriş, bölış, tartib, qirqiş, sahifa raqami, suv belgisi.
-- Hujjat bilan: rasmlardan PDF, HTML va jadvaldan PDF, siqiş, parol, imzo, matn qöşiş, qoraytiriş (maxfiy joyni yaşiriş), tuzatiş, solişturiş.
-- Skaner: ilova içidagi kamera (CameraX), hujjat burçaklarini avtomatik topiş.
-- Yangi ikonkalar, kunduz va tun ranglari, qulash xatosi oynasi.
-
-Yuqoridagi «Imkoniyatlar» va «Çegaralar» v0.2.46 holatini körsatadi.
+- **Sahifalar bilan:** birlaştiriş, böliş va ajratiş, sahifalar tartibi (surib tartiblaş, aylantiriş, öçiriş), qirqiş.
+- **Rasm bilan:** rasmlardan PDF, PDF'dan rasm (PNG yoki JPG), skaner (ilova içidagi kamera yoki rasm; hujjat burçaklari avtomatik topiladi).
+- **Belgi va yozuv:** sahifa raqamlari, suv belgisi, imzo (qöl bilan çiziladi), matn va eslatma, qoraytiriş (maxfiy joyni qaytmas qilib).
+- **Fayl:** siqiş, parol qöyiş va olib taşlaş, HTML va jadvaldan (CSV, XLSX) PDF, soliştiriş (ikki PDF'ning matn farqi), tuzatiş (buzilgan PDF'ni tiklab körish).
+- Kamera ruxsati faqat skaner uçun söraladi; ilovada internet ruxsati yöq.
+- Yagona ikonka tizimi, kunduz va tun ranglari, qulash xatosi oynasi.
 
 ## Litsenziya
 
