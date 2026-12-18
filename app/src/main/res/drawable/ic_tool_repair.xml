@@ -1,0 +1,26 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp"
+    android:height="24dp"
+    android:viewportWidth="24"
+    android:viewportHeight="24">
+    <!-- Tiklaş: varaq ustida kalit -->
+    <path
+        android:pathData="M6 2 H15 L20 7 V20 A2 2 0 0 1 18 22 H6 A2 2 0 0 1 4 20 V4 A2 2 0 0 1 6 2 Z"
+        android:strokeColor="#FF000000"
+        android:strokeWidth="1.8"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round" />
+    <path
+        android:pathData="M15 2.4 V6 A1 1 0 0 0 16 7 H19.6"
+        android:strokeColor="#FF000000"
+        android:strokeWidth="1.8"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round" />
+    <path
+        android:pathData="M16.45 10.65 L15.1 11.99 L12.81 9.7 L14.15 8.35 A2.9 2.9 0 0 0 12.63 13.93 L8.83 17.74 A1.25 1.25 0 0 1 7.06 15.97 L10.87 12.17 A2.9 2.9 0 0 0 16.45 10.65 Z"
+        android:strokeColor="#FF000000"
+        android:strokeWidth="1.8"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round" />
+</vector>

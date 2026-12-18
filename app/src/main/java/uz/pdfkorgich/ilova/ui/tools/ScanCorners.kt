@@ -43,7 +43,7 @@ fun CornerPicker(
 ) {
     val current by rememberUpdatedState(corners)
     val change by rememberUpdatedState(onCorners)
-    val lineColor = if (valid) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.error
+    val lineColor = if (valid) MaterialTheme.colorScheme.tertiary else MaterialTheme.colorScheme.error
     val handleFill = MaterialTheme.colorScheme.surface
     val description = "Burçaklar: 4 ta tutqiç. Tutqiçni surib to'rtburçakni hujjatga mos qiling."
 

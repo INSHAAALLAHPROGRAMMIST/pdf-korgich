@@ -2,7 +2,6 @@ package uz.pdfkorgich.ilova
 
 import android.content.Intent
 import android.net.Uri
-import android.os.Build
 import android.os.Bundle
 import android.view.KeyEvent
 import androidx.activity.ComponentActivity
@@ -11,14 +10,23 @@ import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.activity.viewModels
 import androidx.compose.foundation.isSystemInDarkTheme
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.darkColorScheme
-import androidx.compose.material3.dynamicDarkColorScheme
-import androidx.compose.material3.dynamicLightColorScheme
-import androidx.compose.material3.lightColorScheme
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
-import androidx.compose.ui.platform.LocalContext
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalClipboardManager
+import androidx.compose.ui.text.AnnotatedString
 import androidx.core.content.FileProvider
+import uz.pdfkorgich.ilova.ui.DarkColors
+import uz.pdfkorgich.ilova.ui.LightColors
 import uz.pdfkorgich.ilova.ui.PdfApp
 import java.io.File
 
@@ -114,8 +122,36 @@ class MainActivity : ComponentActivity() {
         tools.onCamera = { takePhoto() }
         savedInstanceState?.getString("kamera")?.let { if (tools.cameraPending == null) tools.cameraPending = File(it) }
         if (savedInstanceState == null) handleIntent(intent)
+        val crashFile = File(filesDir, App.CRASH_FILE)
+        val lastCrash = runCatching { if (crashFile.exists()) crashFile.readText() else null }.getOrNull()
         setContent {
             AppTheme {
+                var crash by remember { mutableStateOf(lastCrash) }
+                val clipboard = LocalClipboardManager.current
+                if (crash != null) {
+                    AlertDialog(
+                        onDismissRequest = {},
+                        title = { Text("Ilova oxirgi marta xato bilan yopilgan") },
+                        text = {
+                            Text(
+                                crash.orEmpty().take(1500),
+                                style = MaterialTheme.typography.bodySmall,
+                                modifier = Modifier.verticalScroll(rememberScrollState()),
+                            )
+                        },
+                        confirmButton = {
+                            TextButton(onClick = {
+                                clipboard.setText(AnnotatedString(crash.orEmpty()))
+                            }) { Text("Nusxa olish") }
+                        },
+                        dismissButton = {
+                            TextButton(onClick = {
+                                runCatching { crashFile.delete() }
+                                crash = null
+                            }) { Text("Yopish") }
+                        },
+                    )
+                }
                 PdfApp(
                     c = vm,
                     onOpen = { openLauncher.launch(OPEN_TYPES) },
@@ -172,12 +208,5 @@ class MainActivity : ComponentActivity() {
 @Composable
 private fun AppTheme(content: @Composable () -> Unit) {
     val dark = isSystemInDarkTheme()
-    val ctx = LocalContext.current
-    val scheme = when {
-        Build.VERSION.SDK_INT >= Build.VERSION_CODES.S ->
-            if (dark) dynamicDarkColorScheme(ctx) else dynamicLightColorScheme(ctx)
-        dark -> darkColorScheme()
-        else -> lightColorScheme()
-    }
-    MaterialTheme(colorScheme = scheme, content = content)
+    MaterialTheme(colorScheme = if (dark) DarkColors else LightColors, content = content)
 }
