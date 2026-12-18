@@ -71,7 +71,8 @@ fun CameraScreen(newFile: () -> File, onShot: (File) -> Unit, onClose: () -> Uni
     val capture = remember {
         ImageCapture.Builder().setCaptureMode(ImageCapture.CAPTURE_MODE_MINIMIZE_LATENCY).build()
     }
-    val previewView = remember { PreviewView(ctx) }
+    // FIT_CENTER: ko'rinish suratning özi bilan bir xil (FILL kesib körsatadi, surat esa kengroq tüşadi).
+    val previewView = remember { PreviewView(ctx).apply { scaleType = PreviewView.ScaleType.FIT_CENTER } }
     var busy by remember { mutableStateOf(false) }
     var started by remember { mutableStateOf(false) }
     var fatal by remember { mutableStateOf<String?>(null) }

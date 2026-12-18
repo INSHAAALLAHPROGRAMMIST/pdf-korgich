@@ -1,5 +1,13 @@
 # PDF Körgiç: versiyalar tarixi
 
+## Hali çiqarilmagan (`main`, 2026-12-18)
+
+Release'ga hali kirmagan; CI natijasi va telefon sinovi tasdiqlanmagan. v0.2.46'dan keyingi özgarişlar:
+
+- **Asboblar** (plitkalar bilan): birlaştiriş, bölış, sahifa tartibi, qirqiş, rasmlardan PDF, sahifa raqami, suv belgisi; parol, siqiş, imzo, matn qöşiş, qoraytiriş, HTML va jadvaldan PDF; skaner, solişturiş, tuzatiş.
+- **Kamera:** ilova içida (CameraX), hujjat burçaklarini avtomatik topiş. Activity qayta yaratilganda yoki jarayon qayta boşlanganda surat yöqolmaydi.
+- **Körinişi:** yagona ikonka tizimi, kunduz va tun ranglari, qulash xatosi oynasi.
+
 ## v0.2.46 (pre-release, 2026-12-16)
 
 APK: [release sahifasi](https://github.com/INSHAAALLAHPROGRAMMIST/pdf-korgich/releases/tag/v0.2.46). CI testlari ötgan; telefonda hali sinalmagan.

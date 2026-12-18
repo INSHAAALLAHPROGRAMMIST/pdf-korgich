@@ -44,6 +44,17 @@ APK'ni örnatişda Android «noma'lum manbadan örnatiş»ga ruxsat söraşi mum
 
 Versiyalar va özgarişlar: [`RELEASE_NOTES.md`](RELEASE_NOTES.md).
 
+## Ishlab çiqilmoqda (v0.2.46'da hali yöq)
+
+`main`da (2026-12-17 va 18) **Asboblar** bölimi yozilgan; u hali release'ga çiqmagan va telefonda sinalmagan:
+
+- Sahifalar bilan: birlaştiriş, bölış, tartib, qirqiş, sahifa raqami, suv belgisi.
+- Hujjat bilan: rasmlardan PDF, HTML va jadvaldan PDF, siqiş, parol, imzo, matn qöşiş, qoraytiriş (maxfiy joyni yaşiriş), tuzatiş, solişturiş.
+- Skaner: ilova içidagi kamera (CameraX), hujjat burçaklarini avtomatik topiş.
+- Yangi ikonkalar, kunduz va tun ranglari, qulash xatosi oynasi.
+
+Yuqoridagi «Imkoniyatlar» va «Çegaralar» v0.2.46 holatini körsatadi.
+
 ## Litsenziya
 
 Bu loyiha **Hippocratic License 3.0** (Copyleft va Military Activities modullari) hamda muallifning qöşimça şartlari ostida beriladi: [`LICENSE`](LICENSE) (huquqiy kuçi inglizça matnda), özbekça tuşuntirma: [`LICENSE-uz.md`](LICENSE-uz.md).

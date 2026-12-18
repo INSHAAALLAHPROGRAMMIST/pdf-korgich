@@ -56,17 +56,22 @@ object ScanDetect {
 
     /** Sof qism: [pixels] — ARGB, [w] x [h]. Testlar uçun ham ochiq. */
     internal fun detectOnPixels(pixels: IntArray, w: Int, h: Int): List<ScanPoint>? {
+        // Avval «oqlik» (R,G,B ning eng kiçigi): oq qog'oz yuqori, rangli stol (yog'och) past bö'ladi.
+        // Topilmasa — oddiy kulrang bilan.
+        return detectWith(pixels, w, h, true) ?: detectWith(pixels, w, h, false)
+    }
+
+    private fun detectWith(pixels: IntArray, w: Int, h: Int, whiteness: Boolean): List<ScanPoint>? {
         val n = w * h
         if (w < 8 || h < 8 || pixels.size < n) return null
 
-        // kulrang
         val gray = IntArray(n)
         for (i in 0 until n) {
             val p = pixels[i]
             val r = (p shr 16) and 0xFF
             val g = (p shr 8) and 0xFF
             val b = p and 0xFF
-            gray[i] = (299 * r + 587 * g + 114 * b) / 1000
+            gray[i] = if (whiteness) minOf(r, minOf(g, b)) else (299 * r + 587 * g + 114 * b) / 1000
         }
         val blurred = boxBlur(gray, w, h)
 
