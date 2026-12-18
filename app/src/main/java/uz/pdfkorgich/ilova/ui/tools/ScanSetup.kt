@@ -19,9 +19,12 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.listSaver
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
@@ -36,9 +39,11 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import uz.pdfkorgich.ilova.Problem
 import uz.pdfkorgich.ilova.ToolsController
+import uz.pdfkorgich.ilova.engine.ops.ScanDetect
 import uz.pdfkorgich.ilova.engine.ops.ScanMode
 import uz.pdfkorgich.ilova.engine.ops.ScanOp
 import uz.pdfkorgich.ilova.engine.ops.ScanPage
@@ -61,12 +66,39 @@ private val CornerMapSaver = listSaver<Map<String, List<ScanPoint>>, String>(
     },
 )
 
+/** Avto-burçak holati: rasm yö'llari to'plami (ekran aylanganda saqlanadi). */
+private val PathSetSaver = listSaver<Set<String>, String>(
+    save = { it.toList() },
+    restore = { it.toSet() },
+)
+
 /** Ko'rsatiladigan kiçik nusxa: ~2 mln piksel. */
 private const val PREVIEW_PIXELS = 2_000_000L
 
+/** Avto-aniqlaş uçun o'qiladigan kiçik nusxa: ~0,5 mln piksel (keyin yana ~240 px eniga kiçraytiriladi). */
+private const val DETECT_PIXELS = 500_000L
+
+/** [file] rasmidan burçaklarni fon oqimida topadi; topilmasa yoki xato bölsa `null`. */
+private suspend fun detectFor(file: java.io.File): List<ScanPoint>? = withContext(Dispatchers.Default) {
+    try {
+        val bmp = ScanOp.decode(file, DETECT_PIXELS)
+        if (bmp == null) {
+            null
+        } else {
+            try {
+                ScanDetect.detectCorners(bmp)
+            } finally {
+                bmp.recycle()
+            }
+        }
+    } catch (e: Exception) {
+        null
+    }
+}
+
 /**
- * «Skaner» sozlamasi: rasmlar (galereya yoki fayldan) tanlanadi, har rasmda 4 burçak qö'lda belgilanadi, rejim
- * tanlanadi. Kamera bu versiyada ilovaning özida yöq: foydalanuvçi tizim kamerasida suratga olib, rasmni tanlaydi.
+ * «Skaner» sozlamasi: rasmlar (galereya, fayl yoki kameradan) tanlanadi, har rasmda 4 burçak avtomatik topiladi va
+ * kerak bölsa qö'lda tuzatiladi, rejim tanlanadi.
  */
 @Composable
 fun ScanSetup(t: ToolsController, onPick: () -> Unit) {
@@ -74,10 +106,10 @@ fun ScanSetup(t: ToolsController, onPick: () -> Unit) {
     if (inputs.isEmpty()) {
         SetupLayout("Skanerlaş", false, "Avval rasm tanlang", {}) {
             Text(
-                "Hujjat suratini tanlang: burçaklarini belgilasangiz, ilova uni tekis, tuzatilgan sahifaga aylantiradi.",
+                "Hujjat suratini tanlang yoki suratga oling: ilova qog'oz burçaklarini özi topadi, kerak bölsa siz tuzatasiz, so'ng u tekis sahifaga aylanadi.",
                 style = MaterialTheme.typography.bodyMedium,
             )
-            PickButton("Rasm qöş", onPick)
+            PickRow(t, onPick)
             ScanHint()
         }
         return
@@ -86,6 +118,10 @@ fun ScanSetup(t: ToolsController, onPick: () -> Unit) {
     var cornerMap by rememberSaveable(stateSaver = CornerMapSaver) {
         mutableStateOf<Map<String, List<ScanPoint>>>(emptyMap())
     }
+    var autoFound by rememberSaveable(stateSaver = PathSetSaver) { mutableStateOf<Set<String>>(emptySet()) }
+    var autoMissed by rememberSaveable(stateSaver = PathSetSaver) { mutableStateOf<Set<String>>(emptySet()) }
+    var detecting by remember { mutableStateOf(false) }
+    val scope = rememberCoroutineScope()
     var modeIndex by rememberSaveable { mutableStateOf(ScanMode.Gray.ordinal) }
     var current by rememberSaveable { mutableStateOf(0) }
 
@@ -93,6 +129,19 @@ fun ScanSetup(t: ToolsController, onPick: () -> Unit) {
     val cur = current.coerceIn(0, total - 1)
     val file = inputs[cur]
     val mode = ScanMode.entries[modeIndex.coerceIn(0, ScanMode.entries.size - 1)]
+
+    // Yangi rasm: qö'lda tuzatilmagan (cornerMap'da yöq) bölsa, avto-burçak boşlang'iç qiymat bö'ladi.
+    val readyPaths = inputs.filter { t.info[it.file.path]?.isImage == true }.map { it.file.path }
+    LaunchedEffect(readyPaths) {
+        for (f in inputs) {
+            val p = f.file.path
+            if (p !in readyPaths || cornerMap.containsKey(p)) continue
+            val found = detectFor(f.file)
+            if (cornerMap.containsKey(p)) continue // bu orada foydalanuvçi tuzatgan
+            cornerMap = cornerMap + (p to (found ?: ScanOp.DEFAULT_CORNERS))
+            if (found != null) autoFound = autoFound + p else autoMissed = autoMissed + p
+        }
+    }
 
     fun cornersOf(path: String): List<ScanPoint> = cornerMap[path] ?: ScanOp.DEFAULT_CORNERS
     fun validOf(path: String): Boolean = ScanOp.isValidQuad(cornersOf(path))
@@ -124,7 +173,7 @@ fun ScanSetup(t: ToolsController, onPick: () -> Unit) {
         },
     ) {
         Text(
-            "Har rasmda 4 burçakni hujjat burçaklariga suring.",
+            "Kerak bölsa, 4 burçakni hujjat burçaklariga suring.",
             style = MaterialTheme.typography.bodyMedium,
         )
 
@@ -191,10 +240,31 @@ fun ScanSetup(t: ToolsController, onPick: () -> Unit) {
                     CornerPicker(
                         corners = corners,
                         valid = valid,
-                        onCorners = { cornerMap = cornerMap + (path to it) },
+                        onCorners = {
+                            cornerMap = cornerMap + (path to it)
+                            autoFound = autoFound - path
+                            autoMissed = autoMissed - path
+                        },
                         modifier = Modifier.matchParentSize(),
                     )
                 }
+            }
+            if (path in autoFound) {
+                Text(
+                    "Burçaklar avtomatik topildi, kerak bölsa tuzating",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.fillMaxWidth(),
+                    textAlign = TextAlign.Center,
+                )
+            } else if (path in autoMissed) {
+                Text(
+                    "Qog'oz topilmadi, burçaklarni qö'lda belgilang",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.fillMaxWidth(),
+                    textAlign = TextAlign.Center,
+                )
             }
             if (!valid) {
                 Text(
@@ -207,13 +277,39 @@ fun ScanSetup(t: ToolsController, onPick: () -> Unit) {
             }
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 OutlinedButton(
-                    onClick = { cornerMap = cornerMap + (path to ScanOp.DEFAULT_CORNERS) },
+                    onClick = {
+                        val f = file.file
+                        detecting = true
+                        scope.launch {
+                            val found = detectFor(f)
+                            cornerMap = cornerMap + (path to (found ?: ScanOp.DEFAULT_CORNERS))
+                            autoFound = if (found != null) autoFound + path else autoFound - path
+                            autoMissed = if (found == null) autoMissed + path else autoMissed - path
+                            detecting = false
+                        }
+                    },
+                    enabled = !detecting,
                     modifier = Modifier.weight(1f).heightIn(min = 48.dp),
-                ) { Text("Tiklash") }
+                    contentPadding = PaddingValues(horizontal = 4.dp, vertical = 8.dp),
+                ) { Text("Avto-aniqla", textAlign = TextAlign.Center) }
                 OutlinedButton(
-                    onClick = { cornerMap = cornerMap + (path to ScanOp.FULL_CORNERS) },
+                    onClick = {
+                        cornerMap = cornerMap + (path to ScanOp.DEFAULT_CORNERS)
+                        autoFound = autoFound - path
+                        autoMissed = autoMissed - path
+                    },
                     modifier = Modifier.weight(1f).heightIn(min = 48.dp),
-                ) { Text("Butun rasm") }
+                    contentPadding = PaddingValues(horizontal = 4.dp, vertical = 8.dp),
+                ) { Text("Tiklash", textAlign = TextAlign.Center) }
+                OutlinedButton(
+                    onClick = {
+                        cornerMap = cornerMap + (path to ScanOp.FULL_CORNERS)
+                        autoFound = autoFound - path
+                        autoMissed = autoMissed - path
+                    },
+                    modifier = Modifier.weight(1f).heightIn(min = 48.dp),
+                    contentPadding = PaddingValues(horizontal = 4.dp, vertical = 8.dp),
+                ) { Text("Butun rasm", textAlign = TextAlign.Center) }
             }
         } else if (ready) {
             Text("Rasm yuklanmoqda…", style = MaterialTheme.typography.bodyMedium)
@@ -234,15 +330,30 @@ fun ScanSetup(t: ToolsController, onPick: () -> Unit) {
 
         Text("Rasmlar", style = MaterialTheme.typography.titleSmall)
         FileListEditor(t)
-        PickButton("Rasm qöş", onPick)
+        PickRow(t, onPick)
         ScanHint()
+    }
+}
+
+/** «Rasm qöş» va (kamera bölsa) «Suratga ol» tugmalari yonma-yon. */
+@Composable
+private fun PickRow(t: ToolsController, onPick: () -> Unit) {
+    val camera = t.onCamera
+    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        PickButton("Rasm qöş", onPick, Modifier.weight(1f))
+        if (camera != null) {
+            OutlinedButton(
+                onClick = { camera() },
+                modifier = Modifier.weight(1f).heightIn(min = 56.dp),
+            ) { Text("Suratga ol") }
+        }
     }
 }
 
 @Composable
 private fun ScanHint() {
     Text(
-        "Suratga olmoqçi bölsangiz: avval telefon kamerasida suratga oling, keyin «Rasm qöş» bilan tanlang.",
+        "Suratni qog'ozga töğri, yorug'likda oling.",
         style = MaterialTheme.typography.bodySmall,
         color = MaterialTheme.colorScheme.onSurfaceVariant,
     )

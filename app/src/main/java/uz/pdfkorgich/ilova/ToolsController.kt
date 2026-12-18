@@ -306,6 +306,16 @@ class ToolsController(app: Application) : AndroidViewModel(app) {
     /** Oçiq hujjatning nusxasi uçun joy (kiriş papkasida). */
     fun newInputFile(label: String): File = files.newInFile(inputs.size, label)
 
+    /** Kamera tugmasi: `MainActivity` o'rnatadi (yöq bölsa `null`). */
+    var onCamera: (() -> Unit)? = null
+
+    /** Kamera surati yoziladigan yangi fayl (FileProvider `tools/` yo'li içida). */
+    fun cameraTarget(): File {
+        val dir = File(files.root, "camera")
+        dir.mkdirs()
+        return File(dir, "surat-${System.currentTimeMillis()}.jpg")
+    }
+
     /** Tanlangan fayllar ichki papkaga nusxalanadi (URI'ni ushlab turmaymiz). */
     fun addUris(uris: List<Uri>) {
         if (uris.isEmpty()) return

@@ -1,6 +1,7 @@
 package uz.pdfkorgich.ilova
 
 import android.content.Intent
+import android.net.Uri
 import android.os.Build
 import android.os.Bundle
 import android.view.KeyEvent
@@ -17,7 +18,9 @@ import androidx.compose.material3.dynamicLightColorScheme
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.platform.LocalContext
+import androidx.core.content.FileProvider
 import uz.pdfkorgich.ilova.ui.PdfApp
+import java.io.File
 
 private val OPEN_TYPES = arrayOf(
     "application/pdf",
@@ -41,6 +44,24 @@ class MainActivity : ComponentActivity() {
 
     private val toolPickLauncher = registerForActivityResult(ActivityResultContracts.OpenMultipleDocuments()) { uris ->
         tools.addUris(uris)
+    }
+
+    private var cameraFile: File? = null
+    private val cameraLauncher = registerForActivityResult(ActivityResultContracts.TakePicture()) { ok ->
+        val f = cameraFile
+        cameraFile = null
+        if (ok && f != null) tools.addUris(listOf(Uri.fromFile(f)))
+    }
+
+    private fun takePhoto() {
+        val f = tools.cameraTarget()
+        cameraFile = f
+        try {
+            cameraLauncher.launch(FileProvider.getUriForFile(this, "$packageName.files", f))
+        } catch (e: Exception) {
+            cameraFile = null
+            tools.message = "Kamerani oçib bölmadi"
+        }
     }
 
     private val toolSavePdf = registerForActivityResult(ActivityResultContracts.CreateDocument("application/pdf")) { uri ->
@@ -71,9 +92,15 @@ class MainActivity : ComponentActivity() {
         if (uri != null) vm.saveTo(uri)
     }
 
+    override fun onDestroy() {
+        tools.onCamera = null
+        super.onDestroy()
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
+        tools.onCamera = { takePhoto() }
         if (savedInstanceState == null) handleIntent(intent)
         setContent {
             AppTheme {
