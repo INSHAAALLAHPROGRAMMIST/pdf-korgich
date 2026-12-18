@@ -217,10 +217,8 @@ class ToolsController(app: Application) : AndroidViewModel(app) {
         }
     }
 
-    init {
-        // oldingi ish qoldiqlari
-        viewModelScope.launch(Dispatchers.IO) { files.cleanAll() }
-    }
+    /** Oldingi ish qoldiqlari tozalanadi; yangi fayl yozişdan oldin shuni kütiş kerak. */
+    private val startupClean: Job = viewModelScope.launch(Dispatchers.IO) { files.cleanAll() }
 
     // ---------------------------------------------------------------- kirish va çiqiş
 
@@ -234,6 +232,18 @@ class ToolsController(app: Application) : AndroidViewModel(app) {
         tool = null
         open = true
         viewModelScope.launch(Dispatchers.IO) { files.cleanAll() }
+    }
+
+    /** Kamera suratidan keyin (jarayon qayta boşlangan bölsa ham): [id] asbobini oçadi, agar oçiq bölmasa. */
+    fun ensureTool(id: ToolId) {
+        if (open && tool == id) return
+        stopRun()
+        docInput = null
+        inputs.clear()
+        resetResult()
+        resetProbes()
+        open = true
+        tool = id
     }
 
     /** Asboblar röyxatini oçiq hujjat bilan oçadi: [doc] birinçi kiriş bölib qöyiladi. */
@@ -314,7 +324,7 @@ class ToolsController(app: Application) : AndroidViewModel(app) {
 
     /** Kamera surati yoziladigan yangi fayl (FileProvider `tools/` yo'li içida). */
     fun cameraTarget(): File {
-        val dir = File(files.root, "camera")
+        val dir = File(ctx.cacheDir, "camera")
         dir.mkdirs()
         return File(dir, "surat-${System.currentTimeMillis()}.jpg")
     }
@@ -326,6 +336,7 @@ class ToolsController(app: Application) : AndroidViewModel(app) {
             loading = true
             try {
                 val added = withContext(Dispatchers.IO) {
+                    startupClean.join()
                     var next = inputs.size
                     val list = ArrayList<OpFile>()
                     for (u in uris) {

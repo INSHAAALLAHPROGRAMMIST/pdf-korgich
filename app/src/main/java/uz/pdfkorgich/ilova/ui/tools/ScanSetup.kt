@@ -91,7 +91,7 @@ private suspend fun detectFor(file: java.io.File): List<ScanPoint>? = withContex
                 bmp.recycle()
             }
         }
-    } catch (e: Exception) {
+    } catch (e: Throwable) {
         null
     }
 }

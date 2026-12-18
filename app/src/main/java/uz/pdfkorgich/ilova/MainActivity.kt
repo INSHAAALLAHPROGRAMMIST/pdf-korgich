@@ -50,6 +50,7 @@ class MainActivity : ComponentActivity() {
         val f = tools.cameraPending
         tools.cameraPending = null
         if (f != null && ok && f.length() > 0) {
+            tools.ensureTool(ToolId.Scan)
             tools.addUris(listOf(Uri.fromFile(f)))
         } else if (f != null && !ok) {
             f.delete()
@@ -97,6 +98,11 @@ class MainActivity : ComponentActivity() {
         if (uri != null) vm.saveTo(uri)
     }
 
+    override fun onSaveInstanceState(outState: Bundle) {
+        super.onSaveInstanceState(outState)
+        tools.cameraPending?.let { outState.putString("kamera", it.path) }
+    }
+
     override fun onDestroy() {
         tools.onCamera = null
         super.onDestroy()
@@ -106,6 +112,7 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
         tools.onCamera = { takePhoto() }
+        savedInstanceState?.getString("kamera")?.let { if (tools.cameraPending == null) tools.cameraPending = File(it) }
         if (savedInstanceState == null) handleIntent(intent)
         setContent {
             AppTheme {
