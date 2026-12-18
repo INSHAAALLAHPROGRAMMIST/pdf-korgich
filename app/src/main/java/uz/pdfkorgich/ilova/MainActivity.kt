@@ -46,20 +46,25 @@ class MainActivity : ComponentActivity() {
         tools.addUris(uris)
     }
 
-    private var cameraFile: File? = null
     private val cameraLauncher = registerForActivityResult(ActivityResultContracts.TakePicture()) { ok ->
-        val f = cameraFile
-        cameraFile = null
-        if (ok && f != null) tools.addUris(listOf(Uri.fromFile(f)))
+        val f = tools.cameraPending
+        tools.cameraPending = null
+        if (f != null && ok && f.length() > 0) {
+            tools.addUris(listOf(Uri.fromFile(f)))
+        } else if (f != null && !ok) {
+            f.delete()
+        } else if (f != null) {
+            tools.message = "Surat saqlanmadi"
+        }
     }
 
     private fun takePhoto() {
         val f = tools.cameraTarget()
-        cameraFile = f
+        tools.cameraPending = f
         try {
             cameraLauncher.launch(FileProvider.getUriForFile(this, "$packageName.files", f))
         } catch (e: Exception) {
-            cameraFile = null
+            tools.cameraPending = null
             tools.message = "Kamerani oçib bölmadi"
         }
     }

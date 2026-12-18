@@ -309,6 +309,9 @@ class ToolsController(app: Application) : AndroidViewModel(app) {
     /** Kamera tugmasi: `MainActivity` o'rnatadi (yöq bölsa `null`). */
     var onCamera: (() -> Unit)? = null
 
+    /** Kamera suratga olayotgan fayl (Activity qayta yaratilsa ham saqlanadi). */
+    var cameraPending: File? = null
+
     /** Kamera surati yoziladigan yangi fayl (FileProvider `tools/` yo'li içida). */
     fun cameraTarget(): File {
         val dir = File(files.root, "camera")
