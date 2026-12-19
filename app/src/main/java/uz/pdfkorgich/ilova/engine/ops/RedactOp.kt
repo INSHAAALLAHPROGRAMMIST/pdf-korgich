@@ -130,8 +130,41 @@ object RedactOp : PdfOp<RedactParams> {
             dst.delete()
             throw OpFail.Unsafe("Tekşiruv ötmadi: ${leftover.size} sahifada matn qolib ketdi. Bu faylni ulaşmang; natija öçirildi.")
         }
-        return OpOutput(listOf(dst), "${byPage.size} sahifa rasmga aylantirildi. Tekşirildi: bu sahifalarda matn qolmadi.")
+        // forma maydoni sahifasiz (masalan /CO orqali) faylda qolib ketmaganini ham tekşiramiz
+        val orphans = orphanFields(dst)
+        if (orphans > 0) {
+            dst.delete()
+            throw OpFail.Unsafe("Tekşiruv ötmadi: $orphans ta forma maydoni (qiymati bilan) faylda qolib ketdi. Bu faylni ulaşmang; natija öçirildi.")
+        }
+        return OpOutput(listOf(dst), "${byPage.size} sahifa rasmga aylantirildi. Tekşirildi: bu sahifalarda matn va faylda yashirin forma maydoni qolmadi.")
     }
+
+    /**
+     * Faylda qiymati (/V) bor, lekin forma daraxtidan (`/AcroForm /Fields`) yetib bölmaydigan maydon lug'atlari soni.
+     * Ular faylda yashirin matn bölib qoladi (masalan `/CO` havolasi tufayli).
+     */
+    internal fun orphanFields(file: File): Int =
+        PDDocument.load(file).use { d ->
+            val reachable = java.util.IdentityHashMap<Any, Boolean>()
+            val form = d.documentCatalog.acroForm
+            if (form != null) {
+                for (f in form.fieldTree) reachable[f.cosObject] = true
+            }
+            val v = com.tom_roush.pdfbox.cos.COSName.V
+            val ft = com.tom_roush.pdfbox.cos.COSName.FT
+            val t = com.tom_roush.pdfbox.cos.COSName.T
+            var count = 0
+            for (o in d.document.objects) {
+                val base = runCatching { o.getObject() }.getOrNull()
+                if (base is com.tom_roush.pdfbox.cos.COSDictionary &&
+                    base.containsKey(v) && (base.containsKey(ft) || base.containsKey(t)) &&
+                    !reachable.containsKey(base)
+                ) {
+                    count++
+                }
+            }
+            count
+        }
 
     /** [file] ni qayta oçib, [pages] (0 dan) içida matni bor sahifalar ro'yxatini qaytaradi. */
     internal fun pagesWithText(file: File, pages: Collection<Int>): List<Int> =

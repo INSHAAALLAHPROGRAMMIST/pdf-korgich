@@ -53,15 +53,23 @@ object RedactScrub {
         // XFA — formaning töliq XML nusxasi: sahifa öçirilişi unga ta'sir qilmaydi
         form.removeItem(COSName.getPDFName("XFA"))
         val top = form.getDictionaryObject(COSName.FIELDS) as? COSArray
+        val dropped = ArrayList<COSDictionary>()
         for (w in widgets) {
             var node: COSDictionary = w
             while (true) {
+                dropped.add(node)
                 val parent = node.getDictionaryObject(COSName.PARENT) as? COSDictionary
                 val holder = if (parent == null) top else parent.getDictionaryObject(COSName.KIDS) as? COSArray
                 holder?.removeObject(node)
                 if (holder == null || parent == null) break
                 if (holder.size() == 0) node = parent else break // bolalari qolmagan ota-maydon ham öçadi
             }
+        }
+        // /CO (hisoblash tartibi) maydonlarga havola saqlaydi: qolsa, PdfBox maydonni qiymati bilan faylga yozadi
+        val co = form.getDictionaryObject(COSName.getPDFName("CO")) as? COSArray
+        if (co != null) {
+            for (d in dropped) co.removeObject(d)
+            if (co.size() == 0) form.removeItem(COSName.getPDFName("CO"))
         }
         if (top == null || top.size() == 0) catalog.removeItem(COSName.ACRO_FORM)
     }

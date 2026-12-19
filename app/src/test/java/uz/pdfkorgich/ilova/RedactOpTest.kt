@@ -289,6 +289,11 @@ class RedactOpTest {
             val (keptField, keptWidget) = field("qoladi", "SAQLANADI-FORMA")
             form.fields = listOf(secretField, keptField)
             d.documentCatalog.acroForm = form
+            // /CO (hisoblash tartibi): maxfiy maydonga qo'shimça havola, PdfBox shu havola tufayli uni faylga yozadi
+            val co = com.tom_roush.pdfbox.cos.COSArray()
+            co.add(secretField.cosObject)
+            co.add(keptField.cosObject)
+            form.cosObject.setItem(com.tom_roush.pdfbox.cos.COSName.getPDFName("CO"), co)
             pages[1].annotations = listOf(secretWidget)
             val link = PDAnnotationLink()
             link.rectangle = PDRectangle(10f, 10f, 50f, 20f)
@@ -352,6 +357,34 @@ class RedactOpTest {
             assertFalse("$s qoraytirilgan faylda qoldi", fileMentions(out, s))
         }
         assertEquals(listOf("ALFA", "", "GAMMA"), texts(out))
+    }
+
+    @Test
+    fun calculationOrderKeepsOnlyKeptFields() {
+        val out = redact(secretSample(), listOf(area(1)))
+        PDDocument.load(out).use { d ->
+            val form = d.documentCatalog.acroForm
+            val co = form?.cosObject?.getDictionaryObject(com.tom_roush.pdfbox.cos.COSName.getPDFName("CO"))
+                as? com.tom_roush.pdfbox.cos.COSArray
+            assertTrue("/CO qolishi kerak (qoladigan maydon bor)", co != null && co.size() == 1)
+        }
+        assertEquals(0, RedactOp.orphanFields(out))
+    }
+
+    @Test
+    fun orphanFieldIsDetected() {
+        // oracle: sahifasiz maydon haqiqatan topiladi (/Fields dan olib taşlab, /CO da qoldiramiz)
+        val src = secretSample()
+        val broken = tmp.newFile()
+        PDDocument.load(src).use { d ->
+            val form = d.documentCatalog.acroForm!!
+            val fields = form.cosObject.getDictionaryObject(com.tom_roush.pdfbox.cos.COSName.FIELDS)
+                as com.tom_roush.pdfbox.cos.COSArray
+            fields.remove(0)
+            d.save(broken)
+        }
+        assertEquals(1, RedactOp.orphanFields(broken))
+        assertEquals(0, RedactOp.orphanFields(src))
     }
 
     @Test
