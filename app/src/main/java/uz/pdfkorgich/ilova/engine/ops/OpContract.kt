@@ -55,6 +55,9 @@ sealed class OpFail(message: String) : Exception(message) {
     /** Foydalanuvçi kiritgan qiymat töğri emas (masalan, sahifa oraliği). */
     class BadInput(message: String) : OpFail(message)
 
+    /** Natija tekşiruvdan ötmadi (masalan, qoraytirilgan sahifada matn qolgan): fayl berilmaydi. */
+    class Unsafe(message: String) : OpFail(message)
+
     object Cancelled : OpFail("Töxtatildi")
 }
 

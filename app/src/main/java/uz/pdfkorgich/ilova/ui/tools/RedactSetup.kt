@@ -98,6 +98,7 @@ fun RedactSetup(t: ToolsController, onPick: () -> Unit) {
     var page by rememberSaveable(key) { mutableStateOf(0) }
     var confirm by remember { mutableStateOf(false) }
     var understood by remember { mutableStateOf(false) }
+    var scrubInfo by remember { mutableStateOf(true) }
 
     val pageNow = if (total > 0) page.coerceIn(0, total - 1) else 0
     val pagesCount = areas.map { it.page }.distinct().size
@@ -254,6 +255,20 @@ fun RedactSetup(t: ToolsController, onPick: () -> Unit) {
                         "Qoraytirilgan sahifalar rasmga aylanadi: matn qidirib bölmaydi. " +
                             "Bu qaytarilmaydi — natija yangi fayl bölib saqlanadi, asli özgarmaydi.",
                     )
+                    Text(
+                        "Qoraytirilgan sahifalardagi forma maydonlari va ularga olib boruvçi mundarija bandlari ham " +
+                            "öçiriladi. Natija qayta tekşiriladi: matn qolgan bölsa, fayl berilmaydi.",
+                    )
+                    Row(
+                        Modifier
+                            .fillMaxWidth()
+                            .heightIn(min = 48.dp)
+                            .toggleable(value = scrubInfo, role = Role.Checkbox, onValueChange = { scrubInfo = it }),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Checkbox(checked = scrubInfo, onCheckedChange = null)
+                        Text("Fayl xossalarini (muallif, sarlavha) ham tozala", modifier = Modifier.padding(start = 8.dp))
+                    }
                     Text("Qolgan sahifalar özgarmaydi. Ulaşişdan oldin natijani körib çiqing.")
                     Row(
                         Modifier
@@ -271,7 +286,7 @@ fun RedactSetup(t: ToolsController, onPick: () -> Unit) {
                 TextButton(
                     onClick = {
                         confirm = false
-                        t.run(RedactOp, RedactParams(areas))
+                        t.run(RedactOp, RedactParams(areas, scrubDocumentInfo = scrubInfo))
                     },
                     enabled = understood,
                     modifier = Modifier.heightIn(min = 48.dp),

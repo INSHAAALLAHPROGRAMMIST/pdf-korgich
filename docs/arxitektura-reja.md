@@ -29,7 +29,7 @@ Manba: Me'mor agenti hisoboti (2026-12-17), `tadqiqot-kutubxona.md` va `ux-reja.
 | Siqiş | rasmlarni `JPEGFactory` bilan qayta kodlaş | JBIG2/JPX o'tkazib yuboriladi; kiçraymasa asl qoladi |
 | Imzo | `Stroke` → vektor çizma (`PdfEditor.drawStrokes`) | Raqamli imzo emas |
 | Matn/eslatma | Noto subset, `TextPdf.wrap` | |
-| Qoraytiriş | sahifa → rasm → qora → `PageClean.replacePages` | Faqat rasterlaş xavfsiz; matn qatlami yöqoladi |
+| Qoraytiriş | sahifa → rasm → qora → sahifani almaştiriş (`RedactOp`), keyin `RedactScrub` (forma maydonlari, mundarija bandlari, öçirilgan sahifa lug'ati, xossalar) va natijani qayta tekşiriş | Faqat rasterlaş xavfsiz; sahifadan tashqarida qolgan matn (forma, mundarija, xossalar) alohida tozalanadi |
 | Jadval → PDF | `TableReader` + yangi `SheetPdf` | |
 | HTML → PDF | asosiy: Markdown yo'li; ixtiyoriy: WebView print (20 s limit, avtomatik zaxira) | WebView yo'li hujjatlanmagan |
 | Skaner | `Matrix.setPolyToPoly` + `drawBitmap` + `PageClean` | Perspektiv faqat qurilmada tasdiqlanadi |

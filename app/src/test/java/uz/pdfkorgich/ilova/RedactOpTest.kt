@@ -4,6 +4,16 @@ import android.graphics.Bitmap
 import android.graphics.Color
 import androidx.test.core.app.ApplicationProvider
 import com.tom_roush.pdfbox.android.PDFBoxResourceLoader
+import com.tom_roush.pdfbox.cos.COSStream
+import com.tom_roush.pdfbox.pdmodel.PDDocumentInformation
+import com.tom_roush.pdfbox.pdmodel.common.PDMetadata
+import com.tom_roush.pdfbox.pdmodel.interactive.annotation.PDAnnotationLink
+import com.tom_roush.pdfbox.pdmodel.interactive.annotation.PDAnnotationWidget
+import com.tom_roush.pdfbox.pdmodel.interactive.documentnavigation.destination.PDPageFitDestination
+import com.tom_roush.pdfbox.pdmodel.interactive.documentnavigation.outline.PDDocumentOutline
+import com.tom_roush.pdfbox.pdmodel.interactive.documentnavigation.outline.PDOutlineItem
+import com.tom_roush.pdfbox.pdmodel.interactive.form.PDAcroForm
+import com.tom_roush.pdfbox.pdmodel.interactive.form.PDTextField
 import com.tom_roush.pdfbox.pdmodel.PDDocument
 import com.tom_roush.pdfbox.pdmodel.PDPage
 import com.tom_roush.pdfbox.pdmodel.PDPageContentStream
@@ -102,10 +112,11 @@ class RedactOpTest {
         areas: List<RedactArea>,
         r: FakeRenderer = FakeRenderer(),
         label: String = "kitob.pdf",
+        params: (List<RedactArea>) -> RedactParams = { RedactParams(it) },
     ): File {
         val res = RedactOp.run(
             listOf(OpFile(src, label)),
-            RedactParams(areas),
+            params(areas),
             tmp.newFolder(),
             OpContext(tmpDir = tmp.newFolder(), font = { ByteArrayInputStream(ByteArray(0)) }, newRenderer = { r }),
             sink,
@@ -163,7 +174,7 @@ class RedactOpTest {
         assertEquals(1, r.requests.size)
         assertEquals(1, r.requests[0].first)
         assertEquals(3, texts(out).size)
-        assertEquals("1 sahifa rasmga aylantirildi", note(sample(), listOf(area(1), area(1))))
+        assertEquals("1 sahifa rasmga aylantirildi. Tekşirildi: bu sahifalarda matn qolmadi.", note(sample(), listOf(area(1), area(1))))
     }
 
     private fun note(src: File, areas: List<RedactArea>): String? =
@@ -242,6 +253,142 @@ class RedactOpTest {
                 // kutilgan
             }
         }
+    }
+
+    /**
+     * Maxfiy matn sahifadan tashqarida ham turgan hujjat. 2-sahifa (BETA) qoraytiriladi deb faraz qilinadi:
+     * unda forma maydoni (MAXFIY-1), unga olib boruvçi mundarija bandi (MAXFIY-2) va boşqa sahifadagi havola bor;
+     * fayl xossalarida MAXFIY-3, XMP da MAXFIY-4. 1-sahifada qoladigan forma maydoni va mundarija bandi ham bor.
+     */
+    private fun secretSample(): File {
+        val f = tmp.newFile()
+        PDDocument().use { d ->
+            val pages = labels.map { text ->
+                val p = PDPage(PDRectangle(300f, 400f))
+                d.addPage(p)
+                PDPageContentStream(d, p).use { cs ->
+                    cs.beginText()
+                    cs.setFont(PDType1Font.HELVETICA, 18f)
+                    cs.newLineAtOffset(50f, 200f)
+                    cs.showText(text)
+                    cs.endText()
+                }
+                p
+            }
+            val form = PDAcroForm(d)
+            fun field(name: String, value: String): Pair<PDTextField, PDAnnotationWidget> {
+                val tf = PDTextField(form)
+                tf.partialName = name
+                tf.cosObject.setString(com.tom_roush.pdfbox.cos.COSName.V, value) // setValue() ko'rinişni çizadi, bizga kerak emas
+                val w = PDAnnotationWidget()
+                w.rectangle = PDRectangle(50f, 300f, 100f, 20f)
+                tf.widgets = listOf(w)
+                return tf to w
+            }
+            val (secretField, secretWidget) = field("gizli", "MAXFIY-1")
+            val (keptField, keptWidget) = field("qoladi", "SAQLANADI-FORMA")
+            form.fields = listOf(secretField, keptField)
+            d.documentCatalog.acroForm = form
+            pages[1].annotations = listOf(secretWidget)
+            val link = PDAnnotationLink()
+            link.rectangle = PDRectangle(10f, 10f, 50f, 20f)
+            val toSecret = PDPageFitDestination()
+            toSecret.setPage(pages[1])
+            link.setDestination(toSecret)
+            pages[0].annotations = listOf(keptWidget, link)
+
+            fun item(title: String, page: PDPage): PDOutlineItem {
+                val i = PDOutlineItem()
+                i.title = title
+                val dest = PDPageFitDestination()
+                dest.setPage(page)
+                i.setDestination(dest)
+                return i
+            }
+            val outline = PDDocumentOutline()
+            outline.addLast(item("SAQLANADI-BOLIM", pages[0]))
+            outline.addLast(item("MAXFIY-2", pages[1]))
+            outline.addLast(item("GAMMA-BOLIM", pages[2]))
+            d.documentCatalog.documentOutline = outline
+
+            val info = PDDocumentInformation()
+            info.title = "MAXFIY-3"
+            d.documentInformation = info
+            d.documentCatalog.metadata =
+                PDMetadata(d, ByteArrayInputStream("<x:xmpmeta>MAXFIY-4</x:xmpmeta>".toByteArray()))
+            d.save(f)
+        }
+        return f
+    }
+
+    /** Faylda [needle] umuman bormi: xom baytlarda ham, siqilgan oqimlarning yeçilgan matnida ham. */
+    private fun fileMentions(f: File, needle: String): Boolean {
+        if (String(f.readBytes(), Charsets.ISO_8859_1).contains(needle)) return true
+        PDDocument.load(f).use { d ->
+            for (o in d.document.objects) {
+                val base = o.getObject()
+                if (base is COSStream) {
+                    val txt = runCatching { base.createInputStream().use { it.readBytes() } }.getOrNull() ?: continue
+                    if (String(txt, Charsets.ISO_8859_1).contains(needle)) return true
+                }
+            }
+        }
+        return false
+    }
+
+    @Test
+    fun secretSampleReallyHoldsTheSecretsBeforeRedaction() {
+        // oracle: namunaning özida hamma maxfiy satr bor, aks holda keyingi testlar bo'şga o'tadi
+        val src = secretSample()
+        for (s in listOf("BETA", "MAXFIY-1", "MAXFIY-2", "MAXFIY-3", "MAXFIY-4")) {
+            assertTrue("$s namunada yöq", fileMentions(src, s))
+        }
+    }
+
+    @Test
+    fun redactionLeavesNoSecretAnywhereInTheFile() {
+        val out = redact(secretSample(), listOf(area(1)))
+        for (s in listOf("BETA", "MAXFIY-1", "MAXFIY-2", "MAXFIY-3", "MAXFIY-4")) {
+            assertFalse("$s qoraytirilgan faylda qoldi", fileMentions(out, s))
+        }
+        assertEquals(listOf("ALFA", "", "GAMMA"), texts(out))
+    }
+
+    @Test
+    fun keptPagesKeepTheirFormFieldsAndOutline() {
+        val out = redact(secretSample(), listOf(area(1)))
+        PDDocument.load(out).use { d ->
+            assertEquals(listOf("qoladi"), d.documentCatalog.acroForm.fields.map { it.partialName })
+            assertEquals(
+                listOf("SAQLANADI-BOLIM", "GAMMA-BOLIM"),
+                d.documentCatalog.documentOutline.children().map { it.title },
+            )
+        }
+        assertTrue(fileMentions(out, "SAQLANADI-FORMA"))
+    }
+
+    @Test
+    fun redactingEveryPageDropsFormAndOutlineCompletely() {
+        val out = redact(secretSample(), listOf(area(0), area(1), area(2)))
+        PDDocument.load(out).use { d ->
+            assertTrue(d.documentCatalog.acroForm == null)
+            assertTrue(d.documentCatalog.documentOutline == null)
+        }
+        assertFalse(fileMentions(out, "SAQLANADI-FORMA"))
+    }
+
+    @Test
+    fun documentInfoCanBeKeptOnRequest() {
+        val out = redact(secretSample(), listOf(area(1)), params = { RedactParams(it, scrubDocumentInfo = false) })
+        assertTrue(fileMentions(out, "MAXFIY-3"))
+        assertFalse(fileMentions(out, "MAXFIY-1")) // forma va mundarija baribir tozalanadi
+    }
+
+    @Test
+    fun verificationFailsWhenTextSurvivesOnARedactedPage() {
+        // oracle emas, tekşiruvning özi: matni bor sahifani «qoraytirilgan» deb ko'rsatsak, topishi kerak
+        assertEquals(listOf(1), RedactOp.pagesWithText(sample(), listOf(1)))
+        assertEquals(emptyList<Int>(), RedactOp.pagesWithText(redact(sample(), listOf(area(1))), listOf(1)))
     }
 
     @Test

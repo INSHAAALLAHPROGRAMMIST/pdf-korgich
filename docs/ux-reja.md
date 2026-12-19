@@ -418,7 +418,7 @@ Panel:
 > [ ] Tuşundim  *(birinçi marta majburiy; keyin dialogda qisqa matn)*
 > [Bekor]  [Qoraytir]
 
-- **Natija tekşiruvi (haqiqiy):** rasmga aylangan sahifalarda matn qolmaganini tekşiradi (`pageText`). Xabar: «2 sahifa qoraytirildi. Matn qatlami tekşirildi: bu sahifalarda matn qolmadi.» Tekşiruv muvaffaqiyatsiz bölsa: «Tekşiruv muvaffaqiyatsiz: faylni ulaşmang». Qolgan sahifalar, mundarija va fayl xossalari (muallif, sarlavha) tegilmaydi va tekşirilmaydi: xabarda şu haqda qisqa eslatma.
+- **Natija tekşiruvi (haqiqiy):** saqlangan fayl qayta oçilib, rasmga aylangan sahifalarda matn qolmaganini tekşiradi. Xabar: «2 sahifa rasmga aylantirildi. Tekşirildi: bu sahifalarda matn qolmadi.» Tekşiruv muvaffaqiyatsiz bölsa natija fayli öçiriladi va «Tekşiruv ötmadi: … Bu faylni ulaşmang» çiqadi. Qoraytirilgan sahifalardagi forma maydonlari va ularga olib boruvçi mundarija bandlari hamişa öçiriladi; fayl xossalari (`/Info`, XMP) esa tasdiq dialogidagi katakça bö'yiça (standart: tozalanadi). Qolgan sahifalar tegilmaydi. Hozircha tozalanmaydi: biriktirilgan fayllar, nomli manzillar nomi, tuzilma daraxti (`/Alt`).
 - Saqlaş uçun taklif nomi: `{asl}-qoraytirilgan.pdf`.
 - Qalam bilan qora çizma qoraytiriş emas (matn ostida qoladi). Qalam panelida bir marta çiqadigan maslahat: «Maxfiy joyni Qalam bilan yopmang: «Qoraytiriş»ni işlating».
 - «Qaytar» hujjat amalini qaytaradi (saqlanmagan bölsa; asl fayl diskda özgarmagan).

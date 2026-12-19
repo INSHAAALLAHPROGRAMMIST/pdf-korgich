@@ -22,6 +22,10 @@ jobs:
         with:
           gradle-version: "8.10.2"
 
+      # Alohida qadam: kompilyatsiya xatosi Robolectric testlarini kütmasdan, aniq körinadi.
+      - name: Kompilyatsiya
+        run: gradle --no-daemon compileDebugKotlin compileDebugUnitTestKotlin
+
       - name: Testlar
         run: gradle --no-daemon testDebugUnitTest
 

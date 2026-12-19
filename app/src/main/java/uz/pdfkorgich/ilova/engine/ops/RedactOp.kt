@@ -4,10 +4,13 @@ import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.graphics.Color
 import android.graphics.Paint
+import com.tom_roush.pdfbox.cos.COSDictionary
+import com.tom_roush.pdfbox.pdmodel.PDDocument
 import com.tom_roush.pdfbox.pdmodel.PDPage
 import com.tom_roush.pdfbox.pdmodel.PDPageContentStream
 import com.tom_roush.pdfbox.pdmodel.common.PDRectangle
 import com.tom_roush.pdfbox.pdmodel.graphics.image.JPEGFactory
+import com.tom_roush.pdfbox.text.PDFTextStripper
 import io.legere.pdfiumandroid.PdfPasswordException
 import uz.pdfkorgich.ilova.engine.Geometry
 import uz.pdfkorgich.ilova.engine.NRect
@@ -21,7 +24,11 @@ import kotlin.math.min
 /** Qoraytiriladigan joy: [page] — 0 dan sanalgan sahifa, [rect] — köringan sahifaga nisbatan (0..1, yuqoridan pastga). */
 data class RedactArea(val page: Int, val rect: NRect)
 
-data class RedactParams(val areas: List<RedactArea>)
+/**
+ * @param scrubDocumentInfo `true` bölsa fayl xossalari (`/Info`) va XMP metadata ham tozalanadi. Forma maydonlari va
+ * qoraytirilgan sahifalarga olib boruvçi mundarija bandlari bunga boğliq emas: ular hamişa öçiriladi.
+ */
+data class RedactParams(val areas: List<RedactArea>, val scrubDocumentInfo: Boolean = true)
 
 /**
  * Qoraytiriş: belgilangan sahifalar rasmga aylantiriladi, qora to'rtburçaklar rasmning özigа çiziladi va sahifa
@@ -49,6 +56,8 @@ object RedactOp : PdfOp<RedactParams> {
             .toSortedMap()
 
         val dst = OpFiles.uniqueIn(outDir, OpFiles.outName(input.label, "qoraytirilgan", "pdf"))
+        val removedPages = ArrayList<COSDictionary>()
+        val widgets = ArrayList<COSDictionary>()
         OpFiles.open(input, ctx.tmpDir).use { doc ->
             val total = doc.numberOfPages
             val first = byPage.keys.first()
@@ -80,6 +89,7 @@ object RedactOp : PdfOp<RedactParams> {
                 for ((index, rects) in byPage) {
                     progress.check()
                     val old = doc.getPage(index)
+                    widgets += RedactScrub.widgetsOf(old) // sahifa almaştirilgach annotatsiyalar yö'qoladi
                     val box = PdfEditor.boxOf(old)
                     // köringan o'lçam (/Rotate hisobga olingan): 90/270 da en va boy almaşadi
                     val wPt = Geometry.displayedWidth(box)
@@ -100,6 +110,7 @@ object RedactOp : PdfOp<RedactParams> {
                         PDPageContentStream(doc, page).use { it.drawImage(img, 0f, 0f, wPt, hPt) }
                         doc.pages.insertBefore(page, old)
                         doc.pages.remove(old)
+                        removedPages += old.cosObject
                     } finally {
                         bmp.recycle()
                     }
@@ -110,10 +121,28 @@ object RedactOp : PdfOp<RedactParams> {
             } finally {
                 runCatching { renderer.close() }
             }
+            RedactScrub.run(doc, removedPages, widgets, params.scrubDocumentInfo)
             OpFiles.save(doc, dst)
         }
-        return OpOutput(listOf(dst), "${byPage.size} sahifa rasmga aylantirildi")
+        // natijani qayta oçib tekşiramiz: qoraytirilgan sahifalarda matn qolgan bölsa, fayl berilmaydi
+        val leftover = pagesWithText(dst, byPage.keys)
+        if (leftover.isNotEmpty()) {
+            dst.delete()
+            throw OpFail.Unsafe("Tekşiruv ötmadi: ${leftover.size} sahifada matn qolib ketdi. Bu faylni ulaşmang; natija öçirildi.")
+        }
+        return OpOutput(listOf(dst), "${byPage.size} sahifa rasmga aylantirildi. Tekşirildi: bu sahifalarda matn qolmadi.")
     }
+
+    /** [file] ni qayta oçib, [pages] (0 dan) içida matni bor sahifalar ro'yxatini qaytaradi. */
+    internal fun pagesWithText(file: File, pages: Collection<Int>): List<Int> =
+        PDDocument.load(file).use { d ->
+            pages.filter { index ->
+                val s = PDFTextStripper()
+                s.startPage = index + 1
+                s.endPage = index + 1
+                s.getText(d).isNotBlank()
+            }
+        }
 
     /** [r] ni 0..1 içiga qisadi va (l, t, r, b) tartibiga keltiradi; yuzi nol bölsa `null`. */
     internal fun clampedBox(r: NRect): NRect? {
