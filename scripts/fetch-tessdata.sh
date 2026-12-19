@@ -5,7 +5,7 @@ set -eu
 TAG=4.1.0
 DIR="$(cd "$(dirname "$0")/.." && pwd)/app/src/main/assets/tessdata"
 mkdir -p "$DIR"
-for lang in uzb uzb_cyrl rus eng; do
+for lang in uzb uzb_cyrl aze rus eng; do
   if [ ! -s "$DIR/$lang.traineddata" ]; then
     echo "yuklanmoqda: $lang"
     curl -fsSL --retry 3 -o "$DIR/$lang.traineddata" \

@@ -18,8 +18,9 @@ class OcrEngine(private val context: Context) {
     data class Lang(val code: String, val label: String)
 
     private val known = listOf(
-        Lang("uzb", "Özbek (lotin)"),
-        Lang("uzb_cyrl", "Ўзбек (кирилл)"),
+        Lang("uzb", "Eski lotin (o', g', sh, ch)"),
+        Lang("aze", "Yangi alifbo (ö ğ ş ç)"),
+        Lang("uzb_cyrl", "Kirill (Ўзбек)"),
         Lang("rus", "Rus"),
         Lang("eng", "Ingliz"),
     )

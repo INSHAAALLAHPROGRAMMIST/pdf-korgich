@@ -29,6 +29,7 @@ import kotlinx.coroutines.withContext
 import uz.pdfkorgich.ilova.engine.CellRef
 import uz.pdfkorgich.ilova.engine.CleanMode
 import uz.pdfkorgich.ilova.engine.CropSel
+import uz.pdfkorgich.ilova.engine.UzScript
 import uz.pdfkorgich.ilova.engine.FileKind
 import uz.pdfkorgich.ilova.engine.TableDoc
 import uz.pdfkorgich.ilova.engine.TableReader
@@ -770,7 +771,8 @@ class PdfController(app: Application) : AndroidViewModel(app) {
     }
 
     /** [from]..[to] sahifalar matnini yuboradi (masalan, Sinov ilovasida savol tuziş uçun). Sahifalar 0 dan. */
-    fun shareText(from: Int, to: Int) {
+    /** [toNew] bölsa, matn yangi alifboga ö'giriladi (kirill va eski lotin). Faylning özi va OCR qatlami özgarmaydi. */
+    fun shareText(from: Int, to: Int, toNew: Boolean = false) {
         if (!isOpen || busy) return
         val pages = from.coerceIn(0, pageCount - 1)..to.coerceIn(0, pageCount - 1)
         viewModelScope.launch {
@@ -786,7 +788,8 @@ class PdfController(app: Application) : AndroidViewModel(app) {
                         if (sb.isNotEmpty()) sb.append('\n')
                         sb.append(page)
                     }
-                    sb.toString()
+                    val raw = sb.toString()
+                    if (toNew) UzScript.toNew(raw, oldLatin = !UzScript.looksNewUzbek(raw)) else raw
                 }
                 if (text.isBlank()) {
                     message = "Matn topilmadi. Skaner qilingan bölsa, avval «Matnni tani (OCR)»"

@@ -953,6 +953,7 @@ private fun BoxScope.OcrStatus(c: PdfController) {
 private fun ShareDialog(c: PdfController, page: Int, onDismiss: () -> Unit) {
     var from by rememberSaveable { mutableStateOf("${page + 1}") }
     var to by rememberSaveable { mutableStateOf("${page + 1}") }
+    var toNew by rememberSaveable { mutableStateOf(false) }
     val first = from.toIntOrNull()
     val last = to.toIntOrNull()
     val valid = first != null && last != null && first in 1..c.pageCount && last in first..c.pageCount
@@ -1005,9 +1006,10 @@ private fun ShareDialog(c: PdfController, page: Int, onDismiss: () -> Unit) {
                         color = MaterialTheme.colorScheme.error,
                     )
                 }
+                CheckRow(toNew, "Yangi alifboga ö'gir (ö ğ ş ç)") { toNew = !toNew }
                 Button(
                     onClick = {
-                        c.shareText(first!! - 1, last!! - 1)
+                        c.shareText(first!! - 1, last!! - 1, toNew)
                         onDismiss()
                     },
                     enabled = valid,
@@ -1072,7 +1074,7 @@ private fun OcrDialog(c: PdfController, page: Int, onDismiss: () -> Unit) {
                 if (langs.isEmpty()) {
                     Text("Bu ilova nusxasida til modellari yöq, shuning uçun matnni tanib bölmaydi.")
                 } else {
-                    Text("Hujjat tili (köp til tanlansa, sekinroq işlaydi):", style = MaterialTheme.typography.bodyMedium)
+                    Text("Hujjat yozuvi va tili (köp tanlansa, sekinroq işlaydi):", style = MaterialTheme.typography.bodyMedium)
                     for (l in langs) {
                         CheckRow(l.code in chosen, l.label) {
                             chosen = if (l.code in chosen) chosen - l.code else chosen + l.code
@@ -1090,7 +1092,7 @@ private fun OcrDialog(c: PdfController, page: Int, onDismiss: () -> Unit) {
                     ChoiceRow(!all, "Joriy sahifa (${page + 1})") { all = false }
                     ChoiceRow(all, "Hamma sahifa (matni yöqlari)") { all = true }
                     Text(
-                        "Til modellari yangi alifbodagi harflarni (ö ğ ş ç) bilmaydi: «Özbek» tanilgan matnda eski imloda (o', g', sh, ch) yoki kirillda çiqadi. Tanilgan matn PDF'ga körinmas qatlam bölib yoziladi: matn tanlanadi, nusxalanadi, qidiriladi. Bir sahifa telefonda bir necha soniya oladi. Soyali surat bölsa, avval «Toza nusxa»ni bajaring.",
+                        "Hujjat qaysi yozuvda bölsa, şuni tanlang: yangi alifbo (ö ğ ş ç) uçun «Yangi alifbo», eski imlo uçun «Eski lotin». Ikkalasini birga tanlaş yordam bermaydi. Natijani tekşirib çiqing: tanişda xato bölişi mumkin. Tanilgan matn PDF'ga körinmas qatlam bölib yoziladi: matn tanlanadi, nusxalanadi, qidiriladi. Bir sahifa telefonda bir necha soniya oladi. Soyali surat bölsa, avval «Toza nusxa»ni bajaring.",
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         modifier = Modifier.padding(top = 8.dp),
