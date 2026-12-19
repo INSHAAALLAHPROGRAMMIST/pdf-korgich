@@ -8,12 +8,13 @@ import java.io.File
  * [remove] = `false` — [newPassword] bilan himoya qö'yiladi; `true` — kirişdagi parol olib taşlanadi
  * (kiriş paroli [OpFile.password] da). Parol hiç qaçon matnga çiqarilmasin: [toString] uni yaşiradi.
  */
-data class PasswordParams(val remove: Boolean, val newPassword: String = "") {
-    override fun toString(): String = "PasswordParams(remove=$remove)"
+data class PasswordParams(val remove: Boolean, val newPassword: String = "", val strong: Boolean = false) {
+    override fun toString(): String = "PasswordParams(remove=$remove, strong=$strong)"
 }
 
 /**
- * Parol qö'yiş / olib taşlaş. Qö'yiş: AES-128; owner paroli user paroli bilan bir xil (kiçik ilova uçun eng soddasi:
+ * Parol qö'yiş / olib taşlaş. Qö'yiş: standart AES-128, [PasswordParams.strong] bölsa AES-256 (eski körgiçlar oça olmasligi
+ * mümkin, şuning uçun standart emas, tanlov); owner paroli user paroli bilan bir xil (kiçik ilova uçun eng soddasi:
  * parolni bilgan kişi hamma ruxsatga ega — chop etiş, nusxalaş, tahrirlaş). Olib taşlaş: parolni bilgan kişi uçun
  * himoyasiz nusxa.
  */
@@ -71,7 +72,7 @@ object PasswordOp : PdfOp<PasswordParams> {
                 perm.setCanPrint(true)
                 perm.setCanExtractContent(true)
                 val policy = StandardProtectionPolicy(params.newPassword, params.newPassword, perm)
-                policy.setEncryptionKeyLength(128)
+                policy.setEncryptionKeyLength(if (params.strong) 256 else 128)
                 policy.setPreferAES(true)
                 doc.protect(policy)
                 progress.check()

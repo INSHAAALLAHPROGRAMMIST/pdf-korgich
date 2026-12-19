@@ -57,6 +57,7 @@ fun PasswordSetup(t: ToolsController, onPick: () -> Unit) {
     var pw2 by remember { mutableStateOf("") }
     var shown by remember { mutableStateOf(false) }
     var understood by remember { mutableStateOf(false) }
+    var strong by remember { mutableStateOf(false) }
 
     val file = t.inputs.firstOrNull()
     if (file == null) {
@@ -90,7 +91,7 @@ fun PasswordSetup(t: ToolsController, onPick: () -> Unit) {
         startEnabled = reason == null,
         reason = reason,
         onStart = {
-            t.run(PasswordOp, if (removeMode) PasswordParams(true) else PasswordParams(false, pw1))
+            t.run(PasswordOp, if (removeMode) PasswordParams(true) else PasswordParams(false, pw1, strong))
         },
     ) {
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
@@ -160,6 +161,24 @@ fun PasswordSetup(t: ToolsController, onPick: () -> Unit) {
             ) {
                 Checkbox(checked = shown, onCheckedChange = null, modifier = Modifier.padding(end = 8.dp))
                 Text("Parolni körsat")
+            }
+
+            Row(
+                Modifier
+                    .fillMaxWidth()
+                    .heightIn(min = 48.dp)
+                    .toggleable(value = strong, role = Role.Checkbox, onValueChange = { strong = it }),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Checkbox(checked = strong, onCheckedChange = null, modifier = Modifier.padding(end = 8.dp))
+                Column(Modifier.weight(1f)) {
+                    Text("Kuçliroq şifrlaş (AES-256)")
+                    Text(
+                        "Eski körgiçlar bunday faylni oça olmasligi mümkin. Ishonçingiz komil bölmasa, belgilamang.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
             }
 
             Card(

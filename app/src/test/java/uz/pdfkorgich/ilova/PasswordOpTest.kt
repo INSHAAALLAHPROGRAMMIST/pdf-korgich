@@ -68,9 +68,9 @@ class PasswordOpTest {
         PDFTextStripper().getText(d).replace(Regex("\\s+"), "")
     }
 
-    private fun setPw(src: File, label: String, pw: String, srcPw: String? = null): File {
+    private fun setPw(src: File, label: String, pw: String, srcPw: String? = null, strong: Boolean = false): File {
         val out = tmp.newFolder()
-        val res = PasswordOp.run(listOf(OpFile(src, label, srcPw)), PasswordParams(false, pw), out, ctx(), sink)
+        val res = PasswordOp.run(listOf(OpFile(src, label, srcPw)), PasswordParams(false, pw, strong), out, ctx(), sink)
         assertEquals(1, res.files.size)
         return res.files[0]
     }
@@ -97,6 +97,56 @@ class PasswordOpTest {
             fail("noto'ğri parol bilan oçilmasligi kerak")
         } catch (_: InvalidPasswordException) {
         }
+    }
+
+    @Test
+    fun defaultIsAes128() {
+        val res = setPw(plainPdf("a.pdf", "Salom"), "a.pdf", "sir123")
+        PDDocument.load(res, "sir123").use { d ->
+            assertEquals(4, d.encryption.version) // V4 = AES-128
+            assertEquals(128, d.encryption.length)
+        }
+    }
+
+    @Test
+    fun strongOptionGivesAes256ThatRoundTrips() {
+        val src = plainPdf("a.pdf", "Salom dunyo")
+        val res = setPw(src, "a.pdf", "sir123", strong = true)
+        PDDocument.load(res, "sir123").use { d ->
+            assertEquals(5, d.encryption.version) // V5 = AES-256
+            assertEquals(256, d.encryption.length)
+        }
+        assertEquals("Salomdunyo", textOf(res, "sir123"))
+        for (bad in listOf("", "boshqa", "SIR123")) {
+            try {
+                PDDocument.load(res, bad).close()
+                fail("«$bad» bilan oçilmasligi kerak")
+            } catch (_: InvalidPasswordException) {
+            }
+        }
+    }
+
+    @Test
+    fun strongPasswordCanBeRemovedAgain() {
+        val locked = setPw(plainPdf("a.pdf", "Maxfiy matn"), "kitob.pdf", "sir123", strong = true)
+        val f = PasswordOp.run(
+            listOf(OpFile(locked, "kitob-parolli.pdf", "sir123")),
+            PasswordParams(true),
+            tmp.newFolder(),
+            ctx(),
+            sink,
+        ).files.single()
+        PDDocument.load(f).use { assertFalse(it.isEncrypted) }
+        assertEquals("Maxfiymatn", textOf(f))
+    }
+
+    /** Namuna fayllar: CI artefakt qiladi, egasi ularni boşqa körgiçlarda (Sumatra, Chrome, Adobe, telefon) oçib körişi uçun. */
+    @Test
+    fun writeEncryptionSamples() {
+        val out = File("build/ocr-samples").apply { mkdirs() }
+        val src = plainPdf("namuna.pdf", "Parol: sinov")
+        setPw(src, "aes128-sinov.pdf", "sinov").copyTo(File(out, "aes128-sinov.pdf"), overwrite = true)
+        setPw(src, "aes256-sinov.pdf", "sinov", strong = true).copyTo(File(out, "aes256-sinov.pdf"), overwrite = true)
     }
 
     @Test
