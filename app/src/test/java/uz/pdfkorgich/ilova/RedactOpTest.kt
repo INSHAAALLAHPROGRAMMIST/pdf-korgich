@@ -174,7 +174,7 @@ class RedactOpTest {
         assertEquals(1, r.requests.size)
         assertEquals(1, r.requests[0].first)
         assertEquals(3, texts(out).size)
-        assertEquals("1 sahifa rasmga aylantirildi. Tekşirildi: bu sahifalarda matn qolmadi.", note(sample(), listOf(area(1), area(1))))
+        assertEquals("1 sahifa rasmga aylantirildi. Tekşirildi: bu sahifalarda matn va faylda yashirin forma maydoni qolmadi.", note(sample(), listOf(area(1), area(1))))
     }
 
     private fun note(src: File, areas: List<RedactArea>): String? =
