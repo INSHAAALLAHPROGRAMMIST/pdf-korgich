@@ -36,7 +36,7 @@ APK'ni örnatişda Android «noma'lum manbadan örnatiş»ga ruxsat söraşi mum
 
 - Mavjud matn va rasmni PDF içida özgartirib bölmaydi (PDF'da matn qatorlari emas, joylaştirilgan harflar bor).
 - Matn tanlaş sahifalar aro davom etadi (surişda ekran özi aylanadi). Sahifa raqami, sarlavha va boşqa yön matnlar ham nusxaga tuşadi: ular olib taşlanmaydi.
-- Skanerlangan (rasmli) PDF'da matn bölmasa, avval «Matnni tani» (OCR) kerak. OCR aniqligi suratning sifatiga boğliq (xira, qiyşiq, qölyozma matnda yomon), özbek modeli esa rusça va inglizça'dan kamroq tekşirilgan: natijani köz bilan tekşirib çiqing.
+- Skanerlangan (rasmli) PDF'da matn bölmasa, avval «Matnni tani» (OCR) kerak. OCR aniqligi suratning sifatiga boğliq (xira, qiyşiq, qölyozma matnda yomon), özbek modeli esa rusça va inglizça'dan kamroq tekşirilgan: natijani köz bilan tekşirib çiqing. Til modellari yangi alifbodagi harflarni (ö ğ ş ç) bilmaydi: tanilgan matn eski imloda (o', g', sh, ch) yoki kirillda çiqadi, qidiriş ham şu yozuvda işlaydi.
 - OCR sekin: telefonga qarab bir sahifa 5–30 soniya; jarayonda ilovani yopmang. Yaxşi yoritilgan suratda natija yaxşi; soyali suratda quyi-çap qatorlar buzilişi mumkin, qisqa sözlarda kirill-lotin adaşuvi uçraydi.
 - Toza nusxa tajribaviy: faqat matnsiz sahifalar, havola va çizmalar yöqoladi, rasm va diagramma qora-oq rejimda buzilişi mumkin.
 - Rasm nusxasi «sahifada körinişi» bölib çiziladi (qirqilgan rasm qirqilgan holda), asl oqim (stream) köçirilmaydi. Qatorli (inline) rasmlar va rasm ustidagi matn bölsa, matn ustuvor.

@@ -1090,7 +1090,7 @@ private fun OcrDialog(c: PdfController, page: Int, onDismiss: () -> Unit) {
                     ChoiceRow(!all, "Joriy sahifa (${page + 1})") { all = false }
                     ChoiceRow(all, "Hamma sahifa (matni yöqlari)") { all = true }
                     Text(
-                        "Tanilgan matn PDF'ga körinmas qatlam bölib yoziladi: matn tanlanadi, nusxalanadi, qidiriladi. Bir sahifa telefonda bir necha soniya oladi. Soyali surat bölsa, avval «Toza nusxa»ni bajaring.",
+                        "Til modellari yangi alifbodagi harflarni (ö ğ ş ç) bilmaydi: «Özbek» tanilgan matnda eski imloda (o', g', sh, ch) yoki kirillda çiqadi. Tanilgan matn PDF'ga körinmas qatlam bölib yoziladi: matn tanlanadi, nusxalanadi, qidiriladi. Bir sahifa telefonda bir necha soniya oladi. Soyali surat bölsa, avval «Toza nusxa»ni bajaring.",
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         modifier = Modifier.padding(top = 8.dp),
