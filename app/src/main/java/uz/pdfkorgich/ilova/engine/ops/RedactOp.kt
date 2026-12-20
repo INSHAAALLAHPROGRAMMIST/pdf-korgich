@@ -58,6 +58,7 @@ object RedactOp : PdfOp<RedactParams> {
         val dst = OpFiles.uniqueIn(outDir, OpFiles.outName(input.label, "qoraytirilgan", "pdf"))
         val removedPages = ArrayList<COSDictionary>()
         val widgets = ArrayList<COSDictionary>()
+        var attachments = false
         OpFiles.open(input, ctx.tmpDir).use { doc ->
             val total = doc.numberOfPages
             val first = byPage.keys.first()
@@ -121,6 +122,7 @@ object RedactOp : PdfOp<RedactParams> {
             } finally {
                 runCatching { renderer.close() }
             }
+            attachments = RedactScrub.hasAttachments(doc)
             RedactScrub.run(doc, removedPages, widgets, params.scrubDocumentInfo)
             OpFiles.save(doc, dst)
         }
@@ -136,7 +138,8 @@ object RedactOp : PdfOp<RedactParams> {
             dst.delete()
             throw OpFail.Unsafe("Tekşiruv ötmadi: $orphans ta forma maydoni (qiymati bilan) faylda qolib ketdi. Bu faylni ulaşmang; natija öçirildi.")
         }
-        return OpOutput(listOf(dst), "${byPage.size} sahifa rasmga aylantirildi. Tekşirildi: bu sahifalarda matn va faylda yashirin forma maydoni qolmadi.")
+        val warn = if (attachments) " Diqqat: faylga biriktirilgan fayllar bor, ular tozalanmadi." else ""
+        return OpOutput(listOf(dst), "${byPage.size} sahifa rasmga aylantirildi. Tekşirildi: bu sahifalarda matn va faylda yashirin forma maydoni qolmadi.$warn")
     }
 
     /**

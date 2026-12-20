@@ -316,6 +316,24 @@ class RedactOpTest {
             outline.addLast(item("GAMMA-BOLIM", pages[2]))
             d.documentCatalog.documentOutline = outline
 
+            // nomli manzil (MAXFIY-5) 2-sahifaga, tuzilma daraxtida /Alt (MAXFIY-6)
+            fun n(s: String) = com.tom_roush.pdfbox.cos.COSName.getPDFName(s)
+            val named = com.tom_roush.pdfbox.cos.COSArray()
+            named.add(com.tom_roush.pdfbox.cos.COSString("MAXFIY-5"))
+            named.add(toSecret.cosObject)
+            val dests = com.tom_roush.pdfbox.cos.COSDictionary()
+            dests.setItem(n("Names"), named)
+            val names = com.tom_roush.pdfbox.cos.COSDictionary()
+            names.setItem(n("Dests"), dests)
+            d.documentCatalog.cosObject.setItem(n("Names"), names)
+            val elem = com.tom_roush.pdfbox.cos.COSDictionary()
+            elem.setItem(n("S"), n("Figure"))
+            elem.setString(n("Alt"), "MAXFIY-6")
+            val struct = com.tom_roush.pdfbox.cos.COSDictionary()
+            struct.setItem(n("Type"), n("StructTreeRoot"))
+            struct.setItem(n("K"), elem)
+            d.documentCatalog.cosObject.setItem(n("StructTreeRoot"), struct)
+
             val info = PDDocumentInformation()
             info.title = "MAXFIY-3"
             d.documentInformation = info
@@ -345,7 +363,7 @@ class RedactOpTest {
     fun secretSampleReallyHoldsTheSecretsBeforeRedaction() {
         // oracle: namunaning özida hamma maxfiy satr bor, aks holda keyingi testlar bo'şga o'tadi
         val src = secretSample()
-        for (s in listOf("BETA", "MAXFIY-1", "MAXFIY-2", "MAXFIY-3", "MAXFIY-4")) {
+        for (s in listOf("BETA", "MAXFIY-1", "MAXFIY-2", "MAXFIY-3", "MAXFIY-4", "MAXFIY-5", "MAXFIY-6")) {
             assertTrue("$s namunada yöq", fileMentions(src, s))
         }
     }
@@ -353,10 +371,26 @@ class RedactOpTest {
     @Test
     fun redactionLeavesNoSecretAnywhereInTheFile() {
         val out = redact(secretSample(), listOf(area(1)))
-        for (s in listOf("BETA", "MAXFIY-1", "MAXFIY-2", "MAXFIY-3", "MAXFIY-4")) {
+        for (s in listOf("BETA", "MAXFIY-1", "MAXFIY-2", "MAXFIY-3", "MAXFIY-4", "MAXFIY-5", "MAXFIY-6")) {
             assertFalse("$s qoraytirilgan faylda qoldi", fileMentions(out, s))
         }
         assertEquals(listOf("ALFA", "", "GAMMA"), texts(out))
+    }
+
+    @Test
+    fun attachmentsAreReportedInTheNote() {
+        val src = sample()
+        val withFile = tmp.newFile()
+        PDDocument.load(src).use { d ->
+            fun n(s: String) = com.tom_roush.pdfbox.cos.COSName.getPDFName(s)
+            val files = com.tom_roush.pdfbox.cos.COSDictionary()
+            files.setItem(n("Names"), com.tom_roush.pdfbox.cos.COSArray())
+            val names = com.tom_roush.pdfbox.cos.COSDictionary()
+            names.setItem(n("EmbeddedFiles"), files)
+            d.documentCatalog.cosObject.setItem(n("Names"), names)
+            d.save(withFile)
+        }
+        assertTrue(note(withFile, listOf(area(1)))!!.contains("biriktirilgan fayllar"))
     }
 
     @Test

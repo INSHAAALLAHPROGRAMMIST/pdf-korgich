@@ -36,6 +36,8 @@ object RedactScrub {
         val removed: Set<COSDictionary> = removedPages.toHashSet()
         removeFormFields(doc, widgets)
         pruneOutline(doc, removed)
+        pruneNamedDestinations(doc, removed)
+        dropStructure(doc)
         // öçirilgan sahifa boşqa joydan işora qilinsa ham undan matn çiqmasligi uçun lug'at bö'şatiladi
         for (p in removedPages) p.clear()
         if (scrubInfo) {
@@ -72,6 +74,83 @@ object RedactScrub {
             if (co.size() == 0) form.removeItem(COSName.getPDFName("CO"))
         }
         if (top == null || top.size() == 0) catalog.removeItem(COSName.ACRO_FORM)
+    }
+
+    // ---- nomli manzillar, tuzilma daraxti, biriktirmalar ----
+
+    /** Öçirilgan sahifaga ishora qiluvçi nomli manzillar (ularning nomi ham matn bölişi mumkin) olib taşlanadi. */
+    private fun pruneNamedDestinations(doc: PDDocument, removed: Set<COSDictionary>) {
+        val catalog = doc.documentCatalog.cosObject
+        // PDF 1.1 uslubi: /Catalog /Dests lug'ati
+        val old = catalog.getDictionaryObject(COSName.getPDFName("Dests")) as? COSDictionary
+        if (old != null) {
+            for (key in old.keySet().toList()) {
+                if (pointsInto(old.getDictionaryObject(key), removed)) old.removeItem(key)
+            }
+        }
+        // /Names /Dests nom daraxti: qoladiganlari bitta tekis ro'yxatga yiğiladi (/Limits da ham nom qolmaydi)
+        val names = catalog.getDictionaryObject(COSName.getPDFName("Names")) as? COSDictionary ?: return
+        val tree = names.getDictionaryObject(COSName.getPDFName("Dests")) as? COSDictionary ?: return
+        val kept = COSArray()
+        var dropped = false
+        fun walk(node: COSDictionary, depth: Int) {
+            if (depth > 32) return
+            val pairs = node.getDictionaryObject(COSName.getPDFName("Names")) as? COSArray
+            if (pairs != null) {
+                var i = 0
+                while (i + 1 < pairs.size()) {
+                    if (pointsInto(pairs.getObject(i + 1), removed)) {
+                        dropped = true
+                    } else {
+                        kept.add(pairs.get(i))
+                        kept.add(pairs.get(i + 1))
+                    }
+                    i += 2
+                }
+            }
+            val kids = node.getDictionaryObject(COSName.KIDS) as? COSArray ?: return
+            for (k in 0 until kids.size()) {
+                val kid = kids.getObject(k) as? COSDictionary ?: continue
+                walk(kid, depth + 1)
+            }
+        }
+        walk(tree, 0)
+        if (!dropped) return
+        if (kept.size() == 0) {
+            names.removeItem(COSName.getPDFName("Dests"))
+        } else {
+            tree.removeItem(COSName.KIDS)
+            tree.removeItem(COSName.getPDFName("Limits"))
+            tree.setItem(COSName.getPDFName("Names"), kept)
+        }
+    }
+
+    /** [dest] — manzil massivi yoki `/D` li lug'at; birinçi elementi öçirilgan sahifami. */
+    private fun pointsInto(dest: COSBase?, removed: Set<COSDictionary>): Boolean {
+        val array = when (dest) {
+            is COSArray -> dest
+            is COSDictionary -> dest.getDictionaryObject(COSName.getPDFName("D")) as? COSArray
+            else -> null
+        } ?: return false
+        if (array.size() == 0) return false
+        val page = array.getObject(0) as? COSDictionary ?: return false
+        return page in removed
+    }
+
+    /** Tuzilma daraxti (`/Alt`, `/ActualText`) sahifa matnini takrorlaydi: butunlay olib taşlanadi. */
+    private fun dropStructure(doc: PDDocument) {
+        val catalog = doc.documentCatalog.cosObject
+        catalog.removeItem(COSName.getPDFName("StructTreeRoot"))
+        catalog.removeItem(COSName.getPDFName("MarkInfo"))
+    }
+
+    /** Faylga biriktirilgan fayllar bormi (nom daraxtida yoki sahifa izohida). Ular tozalanmaydi. */
+    fun hasAttachments(doc: PDDocument): Boolean {
+        val names = doc.documentCatalog.cosObject.getDictionaryObject(COSName.getPDFName("Names")) as? COSDictionary
+        if (names?.getDictionaryObject(COSName.getPDFName("EmbeddedFiles")) != null) return true
+        return doc.pages.any { page ->
+            runCatching { page.annotations.any { it.subtype == "FileAttachment" } }.getOrDefault(false)
+        }
     }
 
     // ---- mundarija ----
