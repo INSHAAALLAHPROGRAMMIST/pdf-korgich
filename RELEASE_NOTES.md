@@ -1,5 +1,13 @@
 # PDF Körgiç: versiyalar tarixi
 
+## v0.2.81 (pre-release, 2026-12-20)
+
+APK: [release sahifasi](https://github.com/INSHAAALLAHPROGRAMMIST/pdf-korgich/releases/tag/v0.2.81). CI testlari ötgan; telefonda hali sinalmagan.
+
+- **OCR:** yozuv tanlanadi: eski lotin, kirill yoki yangi alifbo (ö ğ ş ç, ozarbayjon tili modeli bilan; o'zbekça matnda aniqligi o'lçanmagan). Tanilgan matnni ulaşişda yangi alifboga ögiriş mumkin.
+- **Parol:** AES-256 tanlovi qö'şildi (standart AES-128).
+- **Qoraytiriş:** forma maydonlari (/CO bilan), mundarija, fayl xossalari, nomli manzillar va tuzilma daraxti ham tozalanadi, natija tekşiriladi. Biriktirilgan fayllar tozalanmaydi: ilova bu haqda ogohlantiradi.
+
 ## v0.2.73 (pre-release, 2026-12-19)
 
 APK: [release sahifasi](https://github.com/INSHAAALLAHPROGRAMMIST/pdf-korgich/releases/tag/v0.2.73). CI testlari ötgan; muallifning telefonida sinalgan, boşqa telefonlarda sinalmagan. v0.2.46'dan keyingi özgarişlar:
