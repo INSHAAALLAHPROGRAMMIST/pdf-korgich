@@ -2,6 +2,8 @@
 
 Kiçik Android ilova: PDF oçadi, matn va rasmni nusxalaydi, havolalarni oçadi, belgi va çizma qöşib saqlaydi. Reklamasiz, akkauntsiz, internetsiz işlaydi.
 
+<img src="docs/ekran-asboblar.png" width="260" alt="Asboblar"> <img src="docs/ekran-belgilar.png" width="260" alt="Belgi va yozuv asboblari">
+
 ## Yuklab oliş
 
 [Release sahifasi](https://github.com/INSHAAALLAHPROGRAMMIST/pdf-korgich/releases): hozirgi versiya **v0.2.73** (sinov versiyasi, Android 8.0+). Uç fayl bor:
