@@ -2,7 +2,7 @@
 
 Kiçik Android ilova: PDF oçadi, matn va rasmni nusxalaydi, havolalarni oçadi, belgi va çizma qöşib saqlaydi. Reklamasiz, akkauntsiz, internetsiz işlaydi.
 
-<img src="docs/ekran-asboblar.png" width="260" alt="Asboblar"> <img src="docs/ekran-belgilar.png" width="260" alt="Belgi va yozuv asboblari">
+<img src="docs/ekran-asboblar.png" width="260" alt="Asboblar"> <img src="docs/ekran-belgilar.png" width="260" alt="Belgi va yozuv asboblari"> <img src="docs/ekran-fayl.png" width="260" alt="Fayl asboblari">
 
 ## Yuklab oliş
 
